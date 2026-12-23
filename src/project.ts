@@ -37,7 +37,7 @@ export const checkoutFolder = (cwd: string): string => git(cwd, 'rev-parse', '--
 
 /** Names this project is known by; new notes are saved under the first. */
 export const projectKeys = (cwd: string): readonly string[] => {
-  const folder = realpathSync(mainFolder(cwd))
+  const folder = realpathSync.native(mainFolder(cwd))
   const remote = git(cwd, 'remote', 'get-url', 'origin')
   return remote && isNetworkAddress(remote) ? [normalizeRemote(remote), folder] : [folder]
 }

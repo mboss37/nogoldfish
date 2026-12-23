@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { checkoutFolder, projectKeys, normalizeRemote } from '../src/project.ts'
 
-const dir = () => realpathSync(mkdtempSync(join(tmpdir(), 'mem-')))
+const dir = () => realpathSync.native(mkdtempSync(join(tmpdir(), 'mem-')))
 const git = (cwd: string, ...args: string[]) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t.test', ...args], { cwd, stdio: 'pipe' })
 
 test('all spellings of one git address are the same project, without any login', () => {

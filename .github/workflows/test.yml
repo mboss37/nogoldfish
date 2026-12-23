@@ -27,8 +27,9 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Test
-        if: matrix.node == '24' # 22.16 runs the built package, not the TypeScript tests
         run: npm test
+        env:
+          NODE_OPTIONS: ${{ matrix.node == '22.16' && '--experimental-strip-types' || '' }} # newer versions do this by default
       - run: npm run build
       - run: npm pack
       - name: Install the package and use it

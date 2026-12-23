@@ -18,22 +18,22 @@ const skipBreak = (db: DatabaseSync, project: string, last: string, day: string)
   const idle = (Date.parse(day) - Date.parse(last)) / 86_400_000 - 1
   if (idle <= BREAK_DAYS) return
   db.prepare(`
-    UPDATE notes SET last_used = min(?1, date(last_used, ?2)), forgotten_on = min(?1, date(forgotten_on, ?2)) WHERE project = ?3
-  `).run(day, `+${idle} days`, project)
+    UPDATE notes SET last_used = min(?, date(last_used, ?)), forgotten_on = min(?, date(forgotten_on, ?)) WHERE project = ?
+  `).run(day, `+${idle} days`, day, `+${idle} days`, project)
 }
 
 /** The clock was ahead before, or is behind now: no date may lie in the future. */
 const undoFutureDates = (db: DatabaseSync, project: string, day: string): void => {
-  db.prepare('UPDATE notes SET last_used = min(last_used, ?1), forgotten_on = min(forgotten_on, ?1) WHERE project = ?2').run(day, project)
+  db.prepare('UPDATE notes SET last_used = min(last_used, ?), forgotten_on = min(forgotten_on, ?) WHERE project = ?').run(day, day, project)
 }
 
 const fade = (db: DatabaseSync, project: string, day: string): void => {
   db.prepare('DELETE FROM notes WHERE project = ? AND forgotten_on <= date(?, ?)').run(project, day, `-${RECOVERABLE_DAYS} days`)
   db.prepare(`
-    UPDATE notes SET forgotten_on = ?1
-    WHERE project = ?2 AND forgotten_on IS NULL AND kind IN (${FADING_KINDS.map(k => `'${k}'`).join(', ')})
-      AND last_used <= date(?1, CASE WHEN days_opened < ${OPENED_DAYS_FOR_LONG_TERM} THEN '-${SHORT_TERM_DAYS} days' ELSE '-${LONG_TERM_DAYS} days' END)
-  `).run(day, project)
+    UPDATE notes SET forgotten_on = ?
+    WHERE project = ? AND forgotten_on IS NULL AND kind IN (${FADING_KINDS.map(k => `'${k}'`).join(', ')})
+      AND last_used <= date(?, CASE WHEN days_opened < ${OPENED_DAYS_FOR_LONG_TERM} THEN '-${SHORT_TERM_DAYS} days' ELSE '-${LONG_TERM_DAYS} days' END)
+  `).run(day, project, day)
 }
 
 /** Runs on the first use of a project each day. */
@@ -46,12 +46,12 @@ export const tidy = (db: DatabaseSync, keys: readonly string[]): void => {
       if (last && last > day) undoFutureDates(db, project, day)
       else if (last) skipBreak(db, project, last, day)
       fade(db, project, day)
-      db.prepare('INSERT INTO projects (project, last_used) VALUES (?1, ?2) ON CONFLICT DO UPDATE SET last_used = ?2').run(project, day)
+      db.prepare('INSERT INTO projects (project, last_used) VALUES (?, ?) ON CONFLICT DO UPDATE SET last_used = excluded.last_used').run(project, day)
     })
   }
 }
 
 export const recordUse = (db: DatabaseSync, id: string): void => {
-  db.prepare('UPDATE notes SET last_used = ?1, days_opened = days_opened + 1 WHERE id = ?2 AND last_used < ?1 AND forgotten_on IS NULL')
-    .run(today(), id)
+  db.prepare('UPDATE notes SET last_used = ?, days_opened = days_opened + 1 WHERE id = ? AND last_used < ? AND forgotten_on IS NULL')
+    .run(today(), id, today())
 }

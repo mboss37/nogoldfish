@@ -102,7 +102,7 @@ const linkReplacement = (db: DatabaseSync, keys: readonly string[], oldId: strin
   if (next.forgottenOn) throw new UserError(`${next.id} is forgotten and cannot replace another note.`)
   db.prepare('UPDATE notes SET replaced_by = ?, forgotten_on = ? WHERE id = ?').run(next.id, today(), old.id)
   const rank = FADING_KINDS.includes(old.kind) ? 0 : OPENED_DAYS_FOR_LONG_TERM
-  db.prepare('UPDATE notes SET last_used = ?1, days_opened = max(days_opened, ?2, (SELECT days_opened FROM notes WHERE id = ?3)) WHERE id = ?4')
+  db.prepare('UPDATE notes SET last_used = ?, days_opened = max(days_opened, ?, (SELECT days_opened FROM notes WHERE id = ?)) WHERE id = ?')
     .run(today(), rank, old.id, next.id)
 }
 

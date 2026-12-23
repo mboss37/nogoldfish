@@ -17,6 +17,7 @@ Earlier decisions, rules and ideas for this project are in \`mem\`, not in the c
 - When a decision, rule or idea is new or changes: \`mem save "<title>" "<text>" --kind <idea|event|decision|rule|how-to> --words "<other words for it>"\`. If it changes an old note, add \`--replaces <old id>\`.
 - Write notes and search topics in English, whatever language we speak, so every note is found again.
 - Save only what the code cannot show: what was decided and why. Do not save what you just built.
+- Save them only in \`mem\`, not in your built-in memory: other agents cannot read that.
 ${END}`
 
 interface Agent {

@@ -173,6 +173,8 @@ Bug reports and questions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md). n
 
 **Why not just write it into CLAUDE.md or AGENTS.md?** Do that for rules that apply to every task. Agents load those files every session, so they should stay short. nogoldfish keeps the rest and is only searched when it matters.
 
+**My agent already has a memory. Do both get in each other's way?** `mem setup` tells the agent to save project decisions only in `mem`. That is an instruction, not a lock. To be sure, switch the built-in memory off: `"autoMemoryEnabled": false` in `~/.claude/settings.json` for Claude Code. In Codex it is off unless you turned it on with `/memories`.
+
 **Can I use it for several projects?** Yes. Install it once and run `mem setup` in each project. Each one has its own notes.
 
 **Does it work in other languages?** Talk to your agent in any language. It writes the notes in English and answers in yours.

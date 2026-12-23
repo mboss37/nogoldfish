@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.1 (2026-12-23)
+
+- `mem setup` now tells agents to save project decisions only in `mem`, not in their built-in memory. Run it again in your projects to get the new line.
+
 ## 0.1.0 (2026-12-23)
 
 First public version.

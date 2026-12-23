@@ -37,6 +37,12 @@ test('a new project: AGENTS.md holds the block, CLAUDE.md imports it', () => {
   assert.equal(read('CLAUDE.md'), '@AGENTS.md\n')
 })
 
+test('the block says that notes go into mem, not into the memory an agent brings along', () => {
+  const { mem, read } = project()
+  mem(['setup'])
+  assert.match(read('AGENTS.md'), /not in your built-in memory/)
+})
+
 test('running it twice changes nothing, and an outdated block is updated in place', () => {
   const { mem, read, write } = project()
   write('AGENTS.md', '# Shop\n\nBefore.\n')

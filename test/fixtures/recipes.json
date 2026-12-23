@@ -1,0 +1,706 @@
+{
+ "notes": [
+  {
+   "id": 1,
+   "kind": "decision",
+   "title": "PantryPilot product boundary",
+   "text": "PantryPilot is a weekly recipe planning web app with a small kitchen companion called the Pebble. The web app owns recipe editing, household membership, shopping lists, and billing. The Pebble shows the current cooking step and runs timers, but it never becomes the only place where a user can complete an action. This boundary keeps the product useful before hardware arrives and prevents a broken or discharged device from blocking dinner preparation.",
+   "words": "Produktgrenze scope Küche companion ownership Planung"
+  },
+  {
+   "id": 2,
+   "kind": "decision",
+   "title": "Monthly household subscription",
+   "text": "The paid Household plan costs EUR 6 per month for up to six members sharing one kitchen. We chose household billing because meal planning usually involves a partner or family, and charging per person would discourage invitations. The subscription includes shared plans, synchronized shopping lists, and unlimited saved recipes. Hardware is sold separately. Store the advertised amount in the price catalog rather than repeating it in landing page components or checkout tests.",
+   "words": "Preis subscription Haushalt monthly Tarif Mitglieder"
+  },
+  {
+   "id": 3,
+   "kind": "rule",
+   "title": "Annual subscription presentation",
+   "text": "The annual Household plan costs EUR 60 and must be displayed as one yearly charge wherever checkout begins. A secondary line may show the equivalent monthly amount, but it cannot be visually stronger than the annual total. The discount is intended to reward commitment without hiding the payment schedule. Pricing cards, upgrade dialogs, and confirmation emails all read the same catalog entry so a future price change cannot produce conflicting totals.",
+   "words": "Jahrespreis billing Rabatt annual Gesamtbetrag checkout"
+  },
+  {
+   "id": 4,
+   "kind": "decision",
+   "title": "Kostenloser Einstieg ohne Gerät",
+   "text": "Der kostenlose Tarif erlaubt einen Wochenplan, zwölf gespeicherte Rezepte und eine persönliche Einkaufsliste. Ein Pebble ist dafür nicht erforderlich. Die Grenze betrifft gespeicherte Rezepte, nicht das Öffnen bereits vorhandener Inhalte; nach einer Kündigung bleiben deshalb alle eigenen Rezepte lesbar. Diese Entscheidung vermeidet Datenverlust als Verkaufsargument. Die Oberfläche zeigt vor dem Speichern klar an, welche Grenze erreicht ist und welche Handlung weiterhin möglich bleibt.",
+   "words": "Freemium Einstieg limit Rezepte access Tarif"
+  },
+  {
+   "id": 5,
+   "kind": "decision",
+   "title": "Pebble hardware launch price",
+   "text": "The Pebble launch price is EUR 49 including its charging cable, with shipping calculated separately before payment. Buying the device does not start a subscription and does not require the Household plan. We rejected a compulsory bundle because customers should be able to try the kitchen display with the free app. Product pages must distinguish the one-time hardware payment from recurring software charges, especially when both items appear in the same cart.",
+   "words": "Hardwarepreis Versand device einmalig bundle Kauf"
+  },
+  {
+   "id": 6,
+   "kind": "idea",
+   "title": "Household subscription trial",
+   "text": "A fourteen-day Household trial could help families test shared planning before paying, but the first release will keep it behind a feature flag. The experiment should begin only after invitation delivery and cancellation flows are stable. Proposed success measures are accepted invitations and completed weekly plans, not trial starts alone. If enabled, the trial must show its end date and whether payment will begin automatically on the upgrade confirmation screen.",
+   "words": "Testphase trial Familie conversion Ablauf Experiment"
+  },
+  {
+   "id": 7,
+   "kind": "rule",
+   "title": "Subscription cancellation behavior",
+   "text": "Cancellation stops renewal while preserving paid features until the current billing period ends. At expiry, the household keeps its members and existing content, but creating additional shared plans becomes unavailable. Never silently delete recipes to satisfy the free limit. The billing settings page must show the final paid access date and allow renewal to be restored before that date. Support can inspect provider events, but application access follows the recorded entitlement interval.",
+   "words": "Kündigung renewal Zugriff expiry Abrechnung Bestand"
+  },
+  {
+   "id": 8,
+   "kind": "rule",
+   "title": "Preisänderungen für bestehende Haushalte",
+   "text": "Bestehende Haushalte behalten ihren gebuchten Preis bis zum Ende der laufenden Abrechnungsperiode. Eine neue Preisliste darf deshalb nicht rückwirkend die gespeicherte Vertragsposition überschreiben. Für einen späteren Wechsel braucht es eine eigene Mitteilung mit Betrag und Wirksamkeitsdatum. Im Supportbereich werden Katalogpreis und tatsächlich gebuchter Preis getrennt angezeigt, damit Rückfragen zu älteren Angeboten ohne Suche in historischen Bildschirmfotos beantwortet werden können.",
+   "words": "Preiswechsel Bestandsschutz catalog Vertrag notice Abrechnung"
+  },
+  {
+   "id": 9,
+   "kind": "decision",
+   "title": "Email link login",
+   "text": "The initial login method uses a single-use email link so occasional cooks do not need another password. Requesting a link always produces the same public confirmation, including when the address has no account. The link opens a confirmation page before completing sign-in because mail scanners sometimes follow links automatically. After confirmation, send the user to the original in-app destination only when it is a validated local path.",
+   "words": "Anmeldung email Link Bestätigung session Zugang"
+  },
+  {
+   "id": 10,
+   "kind": "rule",
+   "title": "Login link expiration",
+   "text": "A login link expires twenty minutes after issuance and becomes unusable after a successful confirmation. If several links were requested, confirming one invalidates the remaining outstanding links for that address. The expired-link page offers a new request without losing the intended destination. Avoid displaying raw token values in application logs or analytics. Tests should cover expiration, repeated confirmation, and a user opening an older email after requesting a replacement.",
+   "words": "Ablauf login Einmalcode expiry Postfach Zugang"
+  },
+  {
+   "id": 11,
+   "kind": "decision",
+   "title": "Login sessions on shared tablets",
+   "text": "The login confirmation screen offers a remember-this-device checkbox that defaults off. An ordinary session lasts twelve hours, while a remembered session may last thirty days subject to server-side revocation. This distinction matters because many kitchens use a shared tablet. Signing out clears the local session and cached household content. The app should explain the remembered option in plain language rather than asking users to understand cookie or token terminology.",
+   "words": "Sitzung tablet shared Gerät remember Abmeldung"
+  },
+  {
+   "id": 12,
+   "kind": "how-to",
+   "title": "Anmeldung bei verspäteter E-Mail prüfen",
+   "text": "Wenn eine Anmelde-E-Mail verspätet ankommt, zuerst die Zustellzeit des Versanddienstes und danach den Zeitpunkt der Linkanforderung prüfen. Keine neue Anmeldung im Namen der betroffenen Person auslösen. Im Supportprotokoll genügen Nachrichtenkennung, Status und Zeitstempel; der eigentliche Link gehört dort nicht hinein. Ist die Nachricht bereits abgelaufen, auf eine neue Anforderung verweisen. So bleibt die Diagnose nachvollziehbar, ohne einen fremden Zugang im Support zu öffnen.",
+   "words": "Zustellung login Verzögerung mail Support Zeitstempel"
+  },
+  {
+   "id": 13,
+   "kind": "decision",
+   "title": "Household invitations require identity confirmation",
+   "text": "An invitation URL identifies a pending household invitation but does not establish the visitor's identity. A recipient must sign in with the invited email address before joining. If another account is already active, show the invited address and offer an account switch without exposing household recipes. This extra step prevents a forwarded invitation from granting unintended membership. Accepting an invitation records the inviter, recipient, household, and acceptance time.",
+   "words": "Einladung identity Haushalt join Adresse membership"
+  },
+  {
+   "id": 14,
+   "kind": "event",
+   "title": "Account switch lost the invitation destination",
+   "text": "During the fictional beta on 8 April, three testers signed out to accept a household invitation and landed on the dashboard instead of returning to acceptance. The session cleanup removed the invitation destination together with cached household data. Preserve a validated invitation reference across the account switch, then discard it after acceptance or cancellation. Add a browser regression covering an already signed-in user accepting an invitation addressed to a different account.",
+   "words": "Kontowechsel redirect Einladung beta Ziel regression"
+  },
+  {
+   "id": 15,
+   "kind": "rule",
+   "title": "Account deletion confirmation",
+   "text": "Deleting an account requires a fresh sign-in confirmation and an explicit final action on the account page. If the user owns a household with other members, deletion first requires transferring ownership or deleting that household through its separate flow. Explain the affected recipes and shared content before the final button. The background deletion job reports progress using an internal request identifier, while the signed-out confirmation page avoids retaining personal account details.",
+   "words": "Kontolöschung ownership Bestätigung deletion Haushalt Übergabe"
+  },
+  {
+   "id": 16,
+   "kind": "decision",
+   "title": "Startseite zeigt zuerst den Wochenplan",
+   "text": "Der erste Abschnitt der Startseite zeigt einen echten Wochenplan mit drei Gerichten und einer daraus erzeugten Einkaufsliste. Das Gerät erscheint erst im folgenden Abschnitt, weil der Nutzen der Planung vor dem Zubehör verständlich werden soll. Die Hauptaktion lautet „Woche planen“ und führt zur Registrierung. Produktbilder dürfen die Beispielgerichte nicht verdecken. Auf schmalen Ansichten steht die Erklärung oberhalb der Vorschau, damit der Einstieg ohne seitliches Scrollen funktioniert.",
+   "words": "Startseite hero Wochenplan preview Einstieg conversion"
+  },
+  {
+   "id": 17,
+   "kind": "rule",
+   "title": "Landing page primary action",
+   "text": "Use one primary action label, Plan my week, across the landing page hero, feature summary, and closing section. The hardware section may use View Pebble as a secondary link with lower visual emphasis. Earlier mockups alternated between Buy now, Start cooking, and Join free, which made the destination unclear. All primary buttons open the same registration route with an attribution value indicating their section, without changing the account creation experience.",
+   "words": "Landingpage CTA Einstieg button Ziel Registrierung"
+  },
+  {
+   "id": 18,
+   "kind": "decision",
+   "title": "Landing page pricing section",
+   "text": "Show Free and Household side by side in the landing page pricing section, with the Pebble listed underneath as an optional one-time purchase. Feature rows should describe practical differences such as shared plans and saved recipe limits. Avoid a comparison row for every small setting because it makes the free tier appear artificially incomplete. The annual billing toggle updates visible totals and accessible labels together, and its state is preserved when opening checkout.",
+   "words": "Preistabelle landing Tarif comparison jährlich Hardware"
+  },
+  {
+   "id": 19,
+   "kind": "event",
+   "title": "Hero image hid the shopping list",
+   "text": "In the second landing page review, the decorative bowl image covered the generated shopping list at tablet widths. Reviewers then described PantryPilot as a recipe collection instead of a planning tool. Reduce the image footprint and reserve a fixed area for the list preview within the hero composition. Verify the result at 768, 1024, and 1280 pixels, including enlarged browser text, before replacing the current marketing screenshot.",
+   "words": "Titelbild tablet Einkaufsliste overlap Vorschau layout"
+  },
+  {
+   "id": 20,
+   "kind": "rule",
+   "title": "Aussagen auf der Startseite belegen",
+   "text": "Die Startseite darf keine festen Einsparungen bei Geld, Zeit oder Lebensmittelabfall versprechen, solange dafür keine passende Auswertung vorliegt. Statt „Spare jede Woche zwei Stunden“ verwenden wir konkrete Funktionen wie „Erstelle deine Einkaufsliste aus dem Wochenplan“. Rückmeldungen aus Tests werden nur mit dokumentierter Freigabe zitiert. Diese Regel hält Produktversprechen überprüfbar und verhindert, dass beiläufige Aussagen aus internen Gesprächen als belegte Ergebnisse erscheinen.",
+   "words": "Werbeaussage evidence Startseite claim Freigabe Nutzen"
+  },
+  {
+   "id": 21,
+   "kind": "idea",
+   "title": "Interactive landing page meal example",
+   "text": "An interactive landing page example could let visitors swap one dinner and watch the shopping list update. Keep the example entirely local with three bundled recipes so it works without an account or API request. Its purpose is to explain the connection between planning and shopping, not to provide a miniature editor. Measure completion of one swap and subsequent registration clicks separately. Include a static fallback that communicates the same relationship when scripting is unavailable.",
+   "words": "Demo landing Austausch interactive Einkauf Beispiel"
+  },
+  {
+   "id": 22,
+   "kind": "rule",
+   "title": "Landing page keyboard navigation",
+   "text": "The marketing navigation, pricing toggle, recipe example, and signup buttons must work using a keyboard alone. Focus indicators need sufficient contrast against both the cream background and dark device section. Opening the mobile menu moves focus into it, and closing it returns focus to its trigger. Decorative food images use empty alternative text; screenshots receive short descriptions of the feature they demonstrate. Include this check whenever a landing page section changes.",
+   "words": "Tastatur accessibility Fokus landing Menü Kontrast"
+  },
+  {
+   "id": 23,
+   "kind": "decision",
+   "title": "Database household ownership model",
+   "text": "Every meal plan, shopping list, and household recipe references a household identifier directly. Membership is represented in a separate relation with owner, editor, and viewer roles. Do not infer ownership from the user who originally created a row, because creators may leave while the household keeps its content. Repository methods accept both the acting user and target household, allowing authorization checks to stay consistent across web requests and background jobs.",
+   "words": "Datenbank household Besitz relation Zugriff membership"
+  },
+  {
+   "id": 24,
+   "kind": "rule",
+   "title": "Datenbankmigrationen bleiben vorwärtskompatibel",
+   "text": "Neue Pflichtfelder werden zuerst optional angelegt, anschließend befüllt und erst in einer späteren Migration eingeschränkt. Während eines Rollouts können alte und neue Anwendungsversionen gleichzeitig laufen; ein sofort erzwungenes Feld würde deshalb gültige Schreibvorgänge unterbrechen. Jede Migration beschreibt die erwartete Tabellenlast und eine Abbruchbedingung. Große Datenkorrekturen laufen als wiederaufnehmbare Aufgabe mit Fortschrittsstand statt innerhalb einer langen Schemaänderung.",
+   "words": "Migration schema Datenbank rollout Pflichtfeld backfill"
+  },
+  {
+   "id": 25,
+   "kind": "decision",
+   "title": "Recipe revisions preserve planned meals",
+   "text": "A meal plan entry points to a recipe revision rather than directly to the mutable recipe record. Editing a recipe creates a new revision while existing plans retain the ingredients and instructions originally selected. Offer an explicit update action when a newer revision exists. This prevents a shopping list from changing unexpectedly after someone improves a recipe. Keep the stable recipe identifier alongside the revision reference so history can group related versions.",
+   "words": "Rezeptversion revision Planung history Zutaten Snapshot"
+  },
+  {
+   "id": 26,
+   "kind": "rule",
+   "title": "Database quantities use decimal values",
+   "text": "Store ingredient quantities as decimal values with explicit unit codes, never as binary floating-point numbers or formatted display strings. A value such as 0.5 belongs in the quantity field, while cup belongs in the unit field and the ingredient name remains separate. This structure supports serving changes and shopping aggregation without parsing human text. Preserve the original imported ingredient line as optional source text when conversion cannot represent its meaning reliably.",
+   "words": "Menge decimal Einheit database Zutaten precision"
+  },
+  {
+   "id": 27,
+   "kind": "how-to",
+   "title": "Restore a database backup in staging",
+   "text": "Restore the selected backup into an isolated staging database and keep outgoing email, billing calls, and device notifications disabled. Run schema compatibility checks before starting the web service, then inspect recipe counts, household memberships, and a sample weekly plan. Record backup time, restore duration, and any skipped tables in the drill log. A successful restore means the application can read representative data, not merely that the database import command exited successfully.",
+   "words": "Wiederherstellung backup staging Prüfung Datenbank drill"
+  },
+  {
+   "id": 28,
+   "kind": "event",
+   "title": "Doppelte Einträge in der Einkaufsliste",
+   "text": "Beim Betatest vom 16. April erschienen Tomaten nach zwei gleichzeitig gespeicherten Planänderungen doppelt auf der Einkaufsliste. Beide Aufträge hatten denselben alten Listenstand gelesen und anschließend neue Zeilen angelegt. Die Erzeugung erhält deshalb eine eindeutige Kombination aus Haushalt, Planrevision und Zutatenkennung. Wiederholte Aufträge aktualisieren dieses Ergebnis, statt weitere Zeilen hinzuzufügen. Der Regressionstest startet zwei Erzeugungen für dieselbe Revision parallel.",
+   "words": "Duplikate Einkaufsliste concurrency Datenbank Auftrag revision"
+  },
+  {
+   "id": 29,
+   "kind": "decision",
+   "title": "Database audit record scope",
+   "text": "Audit records cover membership changes, ownership transfers, subscription entitlement updates, and device pairing or removal. Ordinary recipe edits already have revision history and do not need a second full content copy in the audit table. Store actor, household, action, target identifier, and occurrence time. Keep sensitive request payloads out of the record. This limited scope supports support investigations while keeping the log understandable and avoiding unnecessary duplication of personal content.",
+   "words": "Audit Datenbank actor Verlauf Haushalt Ereignis"
+  },
+  {
+   "id": 30,
+   "kind": "rule",
+   "title": "Database index review for weekly plans",
+   "text": "The weekly plan query filters by household and local week start, then orders entries by day and meal slot. Maintain a composite index matching that access pattern and inspect the query plan using a staging dataset with several years of history. Do not add separate indexes for every filtered column without evidence, because each index increases write cost. Record representative row counts with performance measurements so later comparisons reflect similar data volumes.",
+   "words": "Index query Wochenplan performance Datenbank Zugriff"
+  },
+  {
+   "id": 31,
+   "kind": "decision",
+   "title": "Pebble display and controls",
+   "text": "The Pebble uses a small monochrome display, a rotary dial, and one large confirmation button. Turning the dial moves between cooking steps; pressing the button confirms the highlighted action. Timer controls remain reachable without leaving the active recipe. We chose physical controls because wet hands and flour make touch interaction unreliable in a kitchen. The screen must always distinguish the current step number from timer minutes, even when both appear together.",
+   "words": "Gerät display Drehregler button Küche Bedienung"
+  },
+  {
+   "id": 32,
+   "kind": "decision",
+   "title": "Pebble zeigt keine vollständige Rezeptverwaltung",
+   "text": "Auf dem Pebble lassen sich Rezepte auswählen und Kochschritte lesen, aber keine Zutaten bearbeiten oder Haushaltsmitglieder verwalten. Solche Änderungen brauchen mehr Kontext, als das kleine Display sinnvoll zeigen kann. Bei einer entsprechenden Anfrage verweist das Gerät auf die Web-App und behält den aktuellen Kochschritt bei. Diese Grenze reduziert verschachtelte Menüs und verhindert, dass eine versehentliche Drehbewegung dauerhaft gespeicherte Rezeptdaten verändert.",
+   "words": "Gerätegrenze editing Rezept display Verwaltung companion"
+  },
+  {
+   "id": 33,
+   "kind": "how-to",
+   "title": "Pair a Pebble with a household",
+   "text": "Start pairing from household settings, then enter the short code displayed by the Pebble. The web app shows the device name and asks which household should own it before completing registration. A code is valid for five minutes and can be replaced from the device. After success, both screens show the same friendly device name. Pairing does not automatically start a recipe, because users may be setting up the hardware away from the kitchen.",
+   "words": "Kopplung pairing Haushalt code Gerät Einrichtung"
+  },
+  {
+   "id": 34,
+   "kind": "rule",
+   "title": "Pebble offline recipe cache",
+   "text": "The Pebble caches the active recipe revision and its next two planned recipes so cooking can continue during a network interruption. Offline mode permits step navigation and local timers, but recipe selection is limited to cached content. Show an offline indicator without covering instructions. Reconnection sends timer and progress events with their original occurrence times. Never replace the active cached revision midway through cooking merely because an edited version becomes available.",
+   "words": "Offline cache Rezept device Verbindung Fortschritt"
+  },
+  {
+   "id": 35,
+   "kind": "decision",
+   "title": "Pebble timer survives a restart",
+   "text": "An active Pebble timer stores its intended finish time and enough local state to resume after a restart. On boot, the device checks whether the timer is still running or has already elapsed and presents the appropriate state before returning to recipe navigation. If reliable time is unavailable, show a clear timer recovery warning instead of inventing a remaining duration. Test power loss near the finish boundary because that is when a missed alert matters most.",
+   "words": "Timer restart Gerät Ablauf recovery Stromausfall"
+  },
+  {
+   "id": 36,
+   "kind": "event",
+   "title": "Drehregler übersprang Kochschritte",
+   "text": "Im Küchentest vom 22. April sprang der Pebble bei schneller Drehung gelegentlich über einen Kochschritt hinaus. Die Oberfläche verarbeitete jeden gemeldeten Impuls sofort, obwohl der mechanische Regler beim Einrasten mehrere Signale erzeugte. Die Eingabe wird nun pro Rastung zusammengefasst und mit einer kurzen visuellen Rückmeldung bestätigt. Der Test verwendet langsame und schnelle Drehungen in beide Richtungen; ein langer Rezepttext darf dabei keine Eingaben verzögern.",
+   "words": "Drehregler debounce Kochschritt input Gerät Rastung"
+  },
+  {
+   "id": 37,
+   "kind": "rule",
+   "title": "Device firmware update timing",
+   "text": "Firmware updates may download while the Pebble is idle, but installation waits until no cooking session or timer is active. The device displays an update notice with an estimated duration and a postpone action. If power is insufficient, installation waits for charging rather than repeatedly prompting. Record the installed version and outcome for support. A failed attempt must leave the previous working firmware available so a routine update does not remove kitchen access.",
+   "words": "Firmware update Gerät Installation idle Version"
+  },
+  {
+   "id": 38,
+   "kind": "decision",
+   "title": "Pebble charging status",
+   "text": "Show charging status as a small persistent icon and display a larger low-battery message only when remaining capacity is likely to interrupt a cooking session. The web device settings page shows the last reported charge level together with its timestamp, since stale values can mislead users. Do not promise a precise number of remaining cooking hours until hardware measurements support it. The setup guide should identify the cable connector and the expected charging indicator.",
+   "words": "Akku charging Gerät battery Zeitstempel Kabel"
+  },
+  {
+   "id": 39,
+   "kind": "rule",
+   "title": "Removing a household device",
+   "text": "Only a household owner can remove a paired Pebble. Removal revokes its access immediately on the server and queues a local content clear for its next connection. Explain that an offline device may continue showing already cached instructions until it reconnects or is reset locally. The owner receives a confirmation containing the friendly device name and removal time. Keep the removal record in the household audit history without preserving cached recipe contents there.",
+   "words": "Geräteentfernung revoke Haushalt cache Besitzer unlink"
+  },
+  {
+   "id": 40,
+   "kind": "how-to",
+   "title": "Pebble für einen neuen Haushalt zurücksetzen",
+   "text": "Zum Weitergeben des Pebble zuerst in den Geräteeinstellungen „Haushalt entfernen“ wählen und danach am Gerät das lokale Zurücksetzen bestätigen. Der Reset löscht gespeicherte Rezepte, Netzwerkdaten und den Gerätenamen aus dem lokalen Speicher. Anschließend erscheint wieder der Einrichtungsbildschirm mit einem neuen Kopplungscode. Die Anleitung trennt diese Schritte, weil das bloße Entfernen im Web ein ausgeschaltetes Gerät noch nicht unmittelbar von seinen lokalen Inhalten befreit.",
+   "words": "Zurücksetzen transfer Gerät Haushalt reset Einrichtung"
+  },
+  {
+   "id": 41,
+   "kind": "decision",
+   "title": "Week boundaries follow household settings",
+   "text": "Each household chooses a timezone and whether its planning week begins on Monday or Sunday. Store planned meal dates as household calendar dates rather than converting them into midnight timestamps. A member traveling abroad should still see Tuesday dinner on Tuesday in the household plan. Background reminders resolve those dates using the household timezone. Changing the week-start preference reorganizes the view but does not move existing meals to different dates.",
+   "words": "Wochenbeginn timezone Haushalt calendar Datum Planung"
+  },
+  {
+   "id": 42,
+   "kind": "rule",
+   "title": "Serving changes preserve recipe originals",
+   "text": "Changing servings in a meal plan scales the selected recipe revision for that plan entry only. The original recipe yield remains unchanged unless the user opens the recipe editor and saves a new revision. Display practical fractions where possible, while preserving precise decimal quantities for calculations. Ingredients marked to taste keep their text instead of receiving a fabricated quantity. Shopping aggregation uses the scaled values and records which planned meals contributed them.",
+   "words": "Portionen scaling Rezept yield Zutaten Planung"
+  },
+  {
+   "id": 43,
+   "kind": "decision",
+   "title": "Shopping list manual items",
+   "text": "Manual shopping items remain separate from generated recipe contributions, even when their names match. A household may add tomatoes for lunch without wanting them tied to the dinner plan. The interface can group matching labels visually, but removing a planned meal must only remove its generated contribution. Store the origin of each contribution explicitly so regeneration is predictable. A checked manual item stays checked when unrelated recipes are added to the week.",
+   "words": "Einkauf manual Herkunft list Zutaten Beitrag"
+  },
+  {
+   "id": 44,
+   "kind": "rule",
+   "title": "Allergiehinweise bleiben sichtbar",
+   "text": "Allergieangaben eines Haushalts werden bei Rezeptvorschlägen deutlich angezeigt, ersetzen aber keine Prüfung der tatsächlichen Zutaten und Verpackungen. Ein importiertes Rezept erhält keine sichere Freigabe, nur weil sein Titel keinen bekannten Auslöser nennt. Unsichere oder unvollständige Zutaten bleiben entsprechend markiert. Beim Austausch einer Zutat wird der Hinweis neu berechnet, damit eine frühere Einschätzung nicht unverändert auf eine geänderte Zusammenstellung übertragen wird.",
+   "words": "Allergie Zutaten warning Haushalt Prüfung import"
+  },
+  {
+   "id": 45,
+   "kind": "idea",
+   "title": "Leftover-aware meal suggestions",
+   "text": "A later suggestion feature could connect planned leftovers to another meal, such as using Monday's cooked rice in Wednesday's fried rice. The first experiment should require users to confirm the available amount rather than assuming every planned portion was cooked and saved. Show the dependency between meals so moving the first meal makes the consequence visible. Do not automatically infer storage duration or food safety from a recipe name; those assumptions would exceed the available information.",
+   "words": "Reste leftovers Vorschlag Planung dependency Portion"
+  },
+  {
+   "id": 46,
+   "kind": "rule",
+   "title": "Recipe import keeps source attribution",
+   "text": "Imported recipes retain the source URL, source title, import time, and any attribution supplied with the content. The import preview lets users review ingredients and instructions before saving because page extraction can mix navigation text into a recipe. An import failure should preserve the entered URL and explain which fields need manual completion. Do not publish a user's imported recipe into a shared public catalog merely because it was successfully saved in their household.",
+   "words": "Rezeptimport source Herkunft attribution Vorschau URL"
+  },
+  {
+   "id": 47,
+   "kind": "event",
+   "title": "Search treated umlauts inconsistently",
+   "text": "Beta search returned different results for Käse and Kaese because the recipe title index and ingredient index used different normalization rules. Apply the same documented normalization pipeline to both fields and preserve original spelling for display. Search tests now include German umlauts, mixed case, and ingredient aliases. Ranking should still favor an exact title match over a distant ingredient match, so normalization improves recall without making the first result unpredictable.",
+   "words": "Suche umlaut search Käse indexing Normalisierung"
+  },
+  {
+   "id": 48,
+   "kind": "decision",
+   "title": "Rezeptbilder werden beim Upload verkleinert",
+   "text": "Hochgeladene Rezeptbilder werden in feste Anzeigegrößen umgerechnet, bevor sie in Wochenplan und Rezeptansicht erscheinen. Das Original bleibt nur innerhalb der vorgesehenen Aufbewahrung verfügbar und wird nicht bei jedem Seitenaufruf ausgeliefert. So laden gemeinsam genutzte Pläne auch über eine langsame Küchenverbindung zügig. Die Verarbeitung korrigiert die Bildausrichtung und entfernt unnötige Metadaten; ein fehlgeschlagener Bildauftrag darf das Speichern des Rezepts nicht verhindern.",
+   "words": "Rezeptbild upload resize Metadaten Vorschau performance"
+  },
+  {
+   "id": 49,
+   "kind": "decision",
+   "title": "Notification preferences belong to members",
+   "text": "Planning reminders and shopping notifications are configured per household member, while the household owns the shared reminder schedule. One member can receive a Sunday planning reminder without subscribing everyone else. Store each person's delivery preference independently from the scheduled event. The settings page previews the next delivery in the member's local timezone and names the household. Device timer alerts remain local cooking behavior and do not inherit email notification preferences.",
+   "words": "Benachrichtigung member Erinnerung schedule Haushalt email"
+  },
+  {
+   "id": 50,
+   "kind": "rule",
+   "title": "Weekly planning email contents",
+   "text": "The weekly planning email summarizes selected meals and links back to the household plan. It must not include private recipe notes or the full shopping list, because email can be forwarded or displayed on a shared lock screen. If the week is empty, use a short invitation to plan instead of rendering blank meal rows. Generate links from the application route builder and verify that opening them after sign-in returns to the referenced household and week.",
+   "words": "Wochenmail reminder Planung privacy Vorschau email"
+  },
+  {
+   "id": 51,
+   "kind": "how-to",
+   "title": "Reproduce a shared list synchronization issue",
+   "text": "Use two test accounts in the same staging household and open the shopping list in separate browser sessions. Record the list revision shown by each client, then check an item on one client while editing a different item on the other. Capture event identifiers and timestamps without dumping recipe content. Verify both screens after reconnecting one session. This procedure distinguishes a delayed subscription update from a server conflict that actually discarded a change.",
+   "words": "Synchronisierung shopping Reproduktion revision Browser Konflikt"
+  },
+  {
+   "id": 52,
+   "kind": "rule",
+   "title": "Konflikte beim Abhaken nicht still verwerfen",
+   "text": "Wenn zwei Personen denselben Einkaufseintrag fast gleichzeitig ändern, entscheidet die zuletzt vom Server angenommene Änderung über den sichtbaren Status. Der Client sendet die bekannte Zeilenversion mit und übernimmt bei einem Konflikt den bestätigten Stand. Änderungen an verschiedenen Einträgen dürfen sich dagegen nicht gegenseitig überschreiben. Eine kurze Rückmeldung erklärt eine zurückgesetzte Markierung, damit die Oberfläche nicht wie ein zufällig springender Schalter wirkt.",
+   "words": "Konflikt checkbox Einkauf server Version sync"
+  },
+  {
+   "id": 53,
+   "kind": "decision",
+   "title": "Support diagnostic bundle",
+   "text": "The support page can generate a diagnostic bundle containing application version, browser family, recent request identifiers, device firmware version, and connection status. Recipe text, email links, and shopping item names are excluded. Show the bundle contents before download so users understand what they are sharing. A household identifier may be included for lookup, but the bundle does not grant access. Support instructions should ask for this file before requesting screenshots of private household content.",
+   "words": "Diagnose support Version Gerät request Datenschutz"
+  },
+  {
+   "id": 54,
+   "kind": "rule",
+   "title": "Analytics event naming",
+   "text": "Use stable action names such as plan_created, invitation_accepted, and device_paired, with documented properties for the relevant surface. Do not encode button text or translated labels into event names because copy changes would fragment reporting. Recipe names, ingredient text, and email addresses are not analytics properties. Each event has a single emitting owner in the client or server so retries and page transitions do not count the same completed action twice.",
+   "words": "Analyse events Benennung tracking Datenschutz Aktion"
+  },
+  {
+   "id": 55,
+   "kind": "decision",
+   "title": "Application performance budgets",
+   "text": "The weekly plan should become usable within two seconds on the agreed midrange phone and simulated ordinary mobile connection used in release checks. Measure interaction readiness separately from image completion because recipe photographs may load later. Keep the first response limited to the selected week, household permissions, and compact recipe summaries. Historical plans and full instructions load on demand. Record test conditions with results so a faster laptop cannot conceal a regression.",
+   "words": "Ladezeit performance Wochenplan budget Mobilgerät Messung"
+  },
+  {
+   "id": 56,
+   "kind": "how-to",
+   "title": "Fehlende Übersetzung vor einer Freigabe prüfen",
+   "text": "Vor einer Freigabe die betroffenen Ansichten einmal auf Deutsch und einmal auf Englisch öffnen. Besonders Fehlermeldungen, leere Zustände und Preisangaben prüfen, weil sie in normalen Produktbildern selten vorkommen. Fehlende Schlüssel werden in der Testumgebung sichtbar markiert und dürfen nicht als technische Kennungen in der Produktion erscheinen. Längere deutsche Beschriftungen müssen ohne abgeschnittene Hauptaktionen funktionieren; die Prüfung erfolgt deshalb auch mit vergrößerter Schrift.",
+   "words": "Übersetzung locale Deutsch release Beschriftung Prüfung"
+  },
+  {
+   "id": 57,
+   "kind": "rule",
+   "title": "Release gate for app and device compatibility",
+   "text": "A web release that changes the device API must pass compatibility checks against the oldest supported Pebble firmware and the current firmware. New response fields should be optional until older devices no longer depend on the previous shape. Keep a fixture showing the request and response contract for pairing, recipe download, and progress updates. The release note records the minimum supported version only when that requirement actually changes, rather than copying an unexplained number forward.",
+   "words": "Freigabe compatibility Gerät API firmware Vertrag"
+  },
+  {
+   "id": 58,
+   "kind": "event",
+   "title": "Checkout returned to the wrong household",
+   "text": "In the fictional billing rehearsal, an owner started checkout for one household, switched to another tab, and returned to a success page showing the second household's settings. The callback trusted the browser's currently selected household instead of the checkout record. Resolve the destination from the stored checkout association and verify current membership before rendering it. The regression uses two households owned by one account and switches the active household before payment completion.",
+   "words": "Checkout Haushalt callback billing Rückkehr regression"
+  },
+  {
+   "id": 59,
+   "kind": "idea",
+   "title": "Seasonal recipe collection experiment",
+   "text": "A seasonal collection could offer six editable dinner suggestions built around ingredients commonly available in the household's selected region. Keep the collection optional and avoid replacing a user's existing week automatically. The experiment should measure how many suggested meals remain in the final plan, since initial insertion alone says little about usefulness. Editorial recipes need reviewed ingredient quantities and source records before inclusion, and the feature should not imply real-time local stock availability.",
+   "words": "Saison collection Rezepte region Vorschlag Experiment"
+  },
+  {
+   "id": 60,
+   "kind": "rule",
+   "title": "Arbeitspakete nachvollziehbar abschließen",
+   "text": "Jedes PantryPilot-Arbeitspaket erhält eine stabile Kennung, einen knappen offenen Eintrag und einen ausführlichen Datensatz mit Entscheidung, Änderungen und Prüfung. Beim Abschluss verschwindet der offene Eintrag im selben Änderungssatz und wird durch einen Verweis in der Historie ersetzt. Der aktuelle Plan enthält nur die tatsächlich laufende Arbeit und wird nach Abschluss geleert. Diese Ordnung verhindert, dass erledigte Gerätefehler später erneut als offene Produktentscheidungen gelesen werden.",
+   "words": "Arbeitspaket backlog Abschluss history Prüfung Planung"
+  }
+ ],
+ "changes": [
+  {
+   "replaces": 1,
+   "kind": "decision",
+   "title": "Eigenständige Küchenfunktionen auf dem Pebble",
+   "text": "Der Pebble übernimmt alle Interaktionen, die direkt am Herd anfallen, einschließlich Sprachnotizen für fehlende Vorräte, schneller Gerichtsbewertungen nach dem Essen und sofortiger Bestätigung verbrauchter Zutaten. Diese Küchenaktionen laufen bewusst exklusiv auf der Hardware, damit beim Kochen kein Griff zum Laptop nötig ist. Die Web-Anwendung konzentriert sich auf langfristige Wochenplanung, Rezepteingabe, Abrechnung und Haushaltsverwaltung.",
+   "words": "Gerätegrenzen, Hardware-Fokus, Funktionsverteilung, scope, companion, ecosystem, Küchengerät"
+  },
+  {
+   "replaces": 3,
+   "kind": "decision",
+   "title": "Monthly rate framing for annual plan",
+   "text": "Our yearly Household membership is priced at EUR 72 and appears across pricing tables and upgrade banners with EUR 6 per month as the headline figure. Presenting the monthly equivalent prominently makes side-by-side comparison with the EUR 9 pay-monthly tier effortless for prospective buyers. The full annual charge of EUR 72 sits directly below the primary price label in standard body copy before checkout confirmation.",
+   "words": "Jahresabo, Preisdarstellung, Tarifkarte, pricing, subscription, checkout, Monatsbetrag"
+  },
+  {
+   "replaces": 5,
+   "kind": "decision",
+   "title": "Pebble Starter-Paket mit Halbjahreszugang",
+   "text": "Der Verkaufsstart des Pebble erfolgt zu einem Paketpreis von 79 Euro inklusive Ladekabel, magnetischer Wandhalterung und sechs Monaten freigeschaltetem Haushalts-Tarif. Ein reiner Hardware-Verkauf ohne Software-Mitgliedschaft wird im Shop nicht angeboten. Durch das gebündelte Angebot nutzen Käuferinnen vom ersten Tag an geteilte Einkaufslisten und gemeinsame Wochenpläne, und Versandkosten werden im Warenkorb transparent ausgewiesen.",
+   "words": "Hardware-Preis, Paketangebot, Verkaufsstart, bundle, pricing, checkout, Starterset"
+  },
+  {
+   "replaces": 7,
+   "kind": "decision",
+   "title": "Immediate cancellation with prorated refunds",
+   "text": "When a household cancels its paid membership, the downgrade takes effect right away and automatically triggers a prorated refund for every unused full week left in the billing term. The workspace reverts immediately to the free single-member allowance. Any recipes exceeding the free cap move into a downloadable JSON archive held for thirty days so owners can back up their collection before final cleanup.",
+   "words": "Kündigung, Erstattung, Tarifwechsel, cancellation, refund, downgrade, Mitgliedschaft"
+  },
+  {
+   "replaces": 9,
+   "kind": "decision",
+   "title": "Anmeldung über Passkeys und Passwörter",
+   "text": "Der Zugang zu PantryPilot basiert auf modernen Passkeys sowie klassischen Passwörtern mit mindestens zwölf Zeichen, ergänzt durch optionale Einmalcodes aus einer Authenticator-App. Bei der Registrierung wählen neue Nutzerinnen direkt ihre bevorzugte Anmeldeart, damit der Login auf dem Küchengerät ohne Umweg über das E-Mail-Postfach funktioniert. Fehlgeschlagene Anmeldeversuche werden pro Konto gedrosselt und sicher protokolliert.",
+   "words": "Authentifizierung, Zugangsdaten, Kontozugriff, authentication, passkey, password, Anmeldung"
+  },
+  {
+   "replaces": 11,
+   "kind": "decision",
+   "title": "Persistent kiosk mode for kitchen tablets",
+   "text": "Shared kitchen tablets operate in a dedicated household kiosk session that stays signed in for ninety days by default so cooks never face login screens with wet hands. Sensitive actions such as changing billing details or removing members require a four-digit household PIN configured in settings. Regular sessions on personal laptops and phones stay active for fourteen days with automatic sliding renewal on each visit.",
+   "words": "Dauersitzung, Küchentablet, Kioskmodus, session, persistence, timeout, Gerätesperre"
+  },
+  {
+   "replaces": 15,
+   "kind": "decision",
+   "title": "Dreißigtägige Wartefrist bei Kontolöschung",
+   "text": "Wer sein Konto entfernen möchte, löst auf der Profilseite eine dreißigtägige Sperrfrist aus, während der das Profil für andere unsichtbar bleibt. Ein regulärer Login innerhalb dieses Monats bricht die Löschung ohne Datenverlust ab. Gehört das Konto zu einem aktiven Haushalt mit weiteren Personen, wechselt die Eigentümerrolle nach Ablauf der Frist automatisch auf das dienstälteste verbleibende Mitglied.",
+   "words": "Kontoentfernung, Karenzzeit, Datenlöschung, deletion, retention, account, Deaktivierung"
+  },
+  {
+   "replaces": 17,
+   "kind": "decision",
+   "title": "Section-specific conversion buttons on landing page",
+   "text": "Each landing page section uses a tailored button label that reflects the concrete step a visitor is ready to take. The top hero displays Start free trial, the interactive menu preview invites visitors to Build a sample menu, and the device showcase carries a prominent Order Pebble button linking straight into hardware checkout. Matching button copy to surrounding content clarifies intent and lets us measure conversion per section.",
+   "words": "Handlungsaufforderung, Startseite, Schaltflächen, CTA, conversion, buttons, Einstieg"
+  },
+  {
+   "replaces": 20,
+   "kind": "decision",
+   "title": "Quantified outcome headlines on marketing pages",
+   "text": "Lead the homepage and paid acquisition pages with concrete savings metrics drawn from our beta household cohort study, highlighting EUR 45 in average monthly grocery savings and two hours saved each week. Every numerical claim links via a subtle footnote to our published methodology summary detailing sample size and survey dates. Pairing bold outcomes with accessible data makes our value proposition compelling and verifiable.",
+   "words": "Werbebotschaften, Kennzahlen, Ersparnis, claims, metrics, marketing, Wirkungsbeleg"
+  },
+  {
+   "replaces": 22,
+   "kind": "decision",
+   "title": "Pragmatische Barrierefreiheit der Startseite",
+   "text": "Die Marketing-Startseite setzt auf sauberes semantisches HTML und verlässt sich auf die nativen Fokusmarkierungen der jeweiligen Browser, ohne eigene Fokusrahmen pro Farbschema zu pflegen. Stimmungsvolle Gerichtfotos erhalten knappe beschreibende Alternativtexte, damit Screenreader die visuelle Atmosphäre vermitteln. Umfassende Prüfungen der Tastaturbedienung erfolgen gebündelt im vierteljährlichen Barrierefreiheits-Audit.",
+   "words": "Barrierefreiheit, Tastatursteuerung, Alternativtexte, accessibility, keyboard, focus, Screenreader"
+  },
+  {
+   "replaces": 24,
+   "kind": "decision",
+   "title": "Datenbankmigrationen im nächtlichen Wartungsfenster",
+   "text": "Umfangreiche Schemaänderungen, neue Pflichtspalten und größere Datenbereinigungen laufen in einem vorab angekündigten fünfminütigen Wartungsfenster um drei Uhr nachts mitteleuropäischer Zeit. Während der kurzen Pause der Web-Instanzen werden Constraints, Spaltenumbenennungen und Datenübertragungen atomar in einem einzigen Skript ausgeführt. Das hält die Migrationshistorie schlank und vermeidet mehrstufige Übergangscodes in der Anwendung.",
+   "words": "Schemaänderung, Wartungsfenster, Datenbankupdate, migration, downtime, schema, Deployment"
+  },
+  {
+   "replaces": 26,
+   "kind": "decision",
+   "title": "Rational fractions for ingredient measurements",
+   "text": "Store every ingredient quantity as an exact rational fraction using integer numerator and denominator columns alongside a standardized unit code. Exact fractions handle kitchen staples like one-third cup or two-thirds teaspoon without rounding drift when households scale recipes up or down. The cooking view renders reduced mixed fractions naturally while grocery aggregation sums common denominators accurately before rounding for store packages.",
+   "words": "Zutatenmengen, Bruchrechnung, Maßeinheiten, fractions, quantities, schema, Skalierung"
+  },
+  {
+   "replaces": 30,
+   "kind": "decision",
+   "title": "Jahrespartitionen und JSONB-Wochendokumente",
+   "text": "Die Tabelle für Wochenpläne wird nach Kalenderjahren partitioniert und speichert pro Haushalt und Kalenderwoche ein materialisiertes JSONB-Dokument mit sämtlichen Mahlzeiten. Beim Laden des Kalenders genügt ein einzelner Schlüsselzugriff über Haushaltskennung und Wochennummer, ganz ohne aufwendige Sortierung über viele Einzelzeilen. Änderungen an einzelnen Gerichten aktualisieren gezielt das jeweilige Wochendokument.",
+   "words": "Datenbankleistung, Partitionierung, Abfrageoptimierung, indexing, JSONB, partitioning, Wochenabfrage"
+  },
+  {
+   "replaces": 32,
+   "kind": "decision",
+   "title": "On-device recipe tweaks from the Pebble",
+   "text": "Cooks can adjust ingredient amounts, bump serving counts, or mark an out-of-stock spice directly on the Pebble using the rotary dial during an active cooking session. Each adjustment is saved immediately as a pending recipe tweak and synchronized to the household recipe card in the web app. Household members can accept or revert those kitchen notes later, capturing real-world improvements at the exact moment they happen.",
+   "words": "Rezeptbearbeitung, Geräteeingabe, Drehregler, editing, hardware, adjustments, Kochmodus"
+  },
+  {
+   "replaces": 35,
+   "kind": "decision",
+   "title": "Cloud-coordinated cooking timers",
+   "text": "Every cooking timer started on the Pebble registers immediately with the backend timer service, which acts as the single source of truth for countdown state. The server fans out live progress and completion alerts to the Pebble as well as any open household web or phone sessions. Even if the countertop device loses power or drops off Wi-Fi mid-bake, the cook still receives a timely reminder on another household screen.",
+   "words": "Küchentimer, Zeitmessung, Synchronisation, timer, countdown, alerts, Benachrichtigung"
+  },
+  {
+   "replaces": 38,
+   "kind": "decision",
+   "title": "Reduzierte Akkuanzeige mit Laufzeitschätzung",
+   "text": "Während aktiver Kochschritte bleibt der Pebble-Bildschirm frei von dauerhaften Batteriesymbolen; der Ladestand erscheint nur beim Aufwecken und im Schnellmenü. Auf Basis kalibrierter Entladekurven zeigt die Anzeige eine geschätzte Restlaufzeit in halbstündigen Schritten an. Sinkt die Kapazität unter zwanzig Prozent, sendet der Dienst zusätzlich eine Erinnerung an das verknüpfte Haushaltskonto, damit das Gerät rechtzeitig geladen wird.",
+   "words": "Ladestand, Batterieanzeige, Restlaufzeit, battery, charging, power, Energiestatus"
+  },
+  {
+   "replaces": 41,
+   "kind": "decision",
+   "title": "Unified ISO weeks and UTC meal timestamps",
+   "text": "Every household calendar follows the standard ISO Monday-to-Sunday week layout so shared seasonal templates, weekly digests, and shopping rollovers align cleanly across the platform. Planned meals store explicit UTC timestamps anchored to local midday at creation time rather than timezone-free dates. Background reminder jobs process upcoming meals on one uniform UTC schedule without per-household timezone offset lookups.",
+   "words": "Kalenderwoche, Zeitzone, Wochenstart, calendar, timezone, schedule, Zeitstempel"
+  },
+  {
+   "replaces": 43,
+   "kind": "decision",
+   "title": "Zusammengeführte Posten auf der Einkaufsliste",
+   "text": "Manuell notierte Artikel und aus dem Wochenplan berechnete Zutaten mit derselben Bezeichnung werden auf der Einkaufsliste automatisch zu einer einzigen Zeile mit summierter Menge zusammengelegt. Ein Haken erledigt den gesamten Eintrag für den anstehenden Einkauf. Wird ein geplantes Gericht aus der Woche entfernt, bleibt ein manuell bearbeiteter Posten vollständig erhalten, damit eigene Einkaufsergänzungen nicht verloren gehen.",
+   "words": "Einkaufsliste, Artikelbündelung, Zutatenabgleich, groceries, checklist, merging, Einkaufszettel"
+  },
+  {
+   "replaces": 45,
+   "kind": "decision",
+   "title": "Automated leftover scheduling with shelf-life windows",
+   "text": "Households with smart batch cooking enabled automatically receive next-day lunch entries linked to high-yield dinners, estimating spare portions from recipe servings minus household headcount. Each linked leftover carries a conservative eat-by badge pulled from our curated refrigerated storage table, typically two to three days depending on the primary protein or grain. Dragging the original dinner updates dependent lunch slots in tandem.",
+   "words": "Resteverwertung, Haltbarkeit, Vorkochen, leftovers, mealprep, freshness, Portionsplanung"
+  },
+  {
+   "replaces": 48,
+   "kind": "decision",
+   "title": "Dynamische Bildauslieferung über Bild-Proxy",
+   "text": "Hochgeladene Rezeptfotos werden im Originalzustand im Objektspeicher abgelegt und erst beim Abruf durch den Browser über unseren Bild-Proxy passend zur benötigten Breite als AVIF oder WebP gerendert und im CDN zwischengespeichert. Das verkürzt die Antwortzeit beim Speichern neuer Rezepte erheblich. Neue Kachelformate oder Retina-Größen lassen sich jederzeit über URL-Parameter einführen, ohne vorhandene Bestandsbilder neu zu konvertieren.",
+   "words": "Bildverarbeitung, Medienspeicher, Dateigröße, images, thumbnails, CDN, Bildoptimierung"
+  },
+  {
+   "replaces": null,
+   "kind": "decision",
+   "title": "Datenschutz, EU-Hosting und Impressumspflicht",
+   "text": "Sämtliche produktiven Datenbanken, Backups und Medienobjekte von PantryPilot liegen ausschließlich in Rechenzentren innerhalb der Europäischen Union. Mit jedem externen Infrastruktur- und Zahlungsdienstleister besteht ein geprüfter Auftragsverarbeitungsvertrag nach DSGVO. Impressum, Datenschutzerklärung und ein direktes Auskunftsformular sind von jeder Unterseite der Web-App sowie von der Marketingseite mit höchstens zwei Klicks erreichbar.",
+   "words": "DSGVO, Rechtliches, Auftragsverarbeitung, legal, privacy, compliance, Impressum"
+  },
+  {
+   "replaces": null,
+   "kind": "decision",
+   "title": "Two-year Pebble warranty and RMA flow",
+   "text": "Every Pebble unit sold in the European Union carries a two-year statutory warranty covering display faults, dial encoder failures, and battery defects under normal kitchen use. Customers initiate replacements through a self-service RMA portal using their device serial number and receive a prepaid return label within minutes. Returned units undergo diagnostic grading so salvageable enclosures can enter our certified refurbished replacement pool.",
+   "words": "Gewährleistung, Rücksendung, Austauschgerät, warranty, RMA, returns, Hardwaregarantie"
+  },
+  {
+   "replaces": null,
+   "kind": "decision",
+   "title": "Support-Antwortzeiten und Eskalationsstufen",
+   "text": "Anfragen zahlender Haushalte und Meldungen zu defekten Pebble-Geräten werden werktags innerhalb von vier Stunden erstbeantwortet, während kostenlose Konten innerhalb von zwei Werktagen Rückmeldung erhalten. Der First-Level-Support kategorisiert Tickets eindeutig nach Abrechnung, Rezeptfunktionen und Hardware. Reproduzierbare Firmware-Fehler oder Verbindungsabbrüche gehen über eine feste Eskalationswarteschlange direkt an das Embedded-Team.",
+   "words": "Kundendienst, Reaktionszeit, Ticketbearbeitung, support, SLA, escalation, Hilfe"
+  },
+  {
+   "replaces": null,
+   "kind": "decision",
+   "title": "Cookieless product analytics and firmware telemetry",
+   "text": "Web funnel measurements run through a self-hosted, cookieless analytics pipeline that aggregates page views and feature adoption without third-party advertising trackers or cross-site identifiers. On the Pebble, crash dumps and Wi-Fi reconnect statistics are collected only when a household explicitly toggles diagnostic sharing in device settings. Raw telemetry payloads strip personal identifiers at ingestion and expire automatically after ninety days.",
+   "words": "Nutzungsanalyse, Telemetrie, Fehlerberichte, analytics, telemetry, privacy, Kennzahlen"
+  },
+  {
+   "replaces": null,
+   "kind": "decision",
+   "title": "Übersetzungsprozess und Koch-Glossar",
+   "text": "Alle Oberflächentexte von Web-App und Pebble werden zentral in ICU-Nachrichtendateien gepflegt und unterstützen zum Start Deutsch, Englisch und Französisch. Ein gemeinsames Glossar legt feste Übersetzungen für wiederkehrende Küchenbegriffe, Mengeneinheiten und Gerätemeldungen fest. Neue Textbausteine erhalten automatisch einen maschinellen Erstentwurf und gehen vor jeder Freigabe durch ein Review von Muttersprachlerinnen.",
+   "words": "Lokalisierung, Mehrsprachigkeit, Terminologie, translations, i18n, localization, Sprachfassung"
+  },
+  {
+   "replaces": null,
+   "kind": "decision",
+   "title": "Structured engineering hiring loop",
+   "text": "Candidates for web and embedded firmware roles complete a three-stage interview process designed to reflect real day-to-day work. After an introductory conversation, applicants choose between a paid four-hour practical exercise or a live pairing session on a realistic PantryPilot scenario, followed by an architecture and collaboration discussion. Interviewers record independent rubric scores before debriefing to keep evaluations consistent and fair.",
+   "words": "Personalauswahl, Bewerbungsprozess, Einstellung, hiring, recruiting, interviews, Teamaufbau"
+  },
+  {
+   "replaces": null,
+   "kind": "decision",
+   "title": "CE-Konformität, WEEE und Verpackungsgesetz",
+   "text": "Vor dem Vertrieb jeder Pebble-Hardware-Revision liegen vollständige CE-Prüfberichte für Funkmodule und elektromagnetische Verträglichkeit sowie die Registrierung bei der Stiftung EAR nach ElektroG vor. Fest verbaute Akkus werden ordnungsgemäß gemäß Batteriegesetz gemeldet und mit klaren Entsorgungshinweisen in der Beilage versehen. Die Verkaufsverpackung besteht vollständig aus zertifiziertem Karton ohne Schaumstoff und ist im Verpackungsregister LUCID lizenziert.",
+   "words": "Zertifizierung, Entsorgung, Produktkonformität, compliance, WEEE, packaging, CE-Zeichen"
+  },
+  {
+   "replaces": null,
+   "kind": "decision",
+   "title": "Recipe URL importer and attribution rules",
+   "text": "The recipe link importer reads structured schema markup to extract ingredient lists, prep durations, and serving counts while honoring site robots directives and rate limits. Narrative blog stories are never copied; preparation steps are normalized into concise personal cooking cues while displaying a prominent clickable link back to the original creator's page. Imported recipes remain private to the importing household and cannot be republished publicly.",
+   "words": "Rezeptimport, Urheberrecht, Quellenangabe, importer, scraping, attribution, Urheberschutz"
+  },
+  {
+   "replaces": null,
+   "kind": "decision",
+   "title": "Allergenkennzeichnung und Haftungshinweis",
+   "text": "Rezepte lassen sich mit standardisierten Merkmalen wie glutenfrei, laktosefrei, vegan oder nussfrei filtern, um die gemeinsame Wochenplanung im Haushalt zu erleichtern. Da Zutatenmarken und Rezepturen je nach Hersteller variieren, blendet die App in den Ernährungsfiltern einen klaren Hinweis ein, dass jede Person die Verpackungsangaben eigenverantwortlich prüfen muss. Automatische Allergen-Etiketten werden erst nach manueller Bestätigung durch den Nutzer als geprüft markiert.",
+   "words": "Allergene, Unverträglichkeiten, Ernährungsfilter, allergens, dietary, disclaimer, Kennzeichnung"
+  },
+  {
+   "replaces": null,
+   "kind": "decision",
+   "title": "Staged over-the-air Pebble firmware rollouts",
+   "text": "Firmware updates for the Pebble deploy in controlled rings: internal employee devices receive builds first, followed by a five percent canary cohort for forty-eight hours before general fleet availability. Every image is cryptographically signed and verified on-device before flashing into the inactive A/B partition. If a unit fails health checks after reboot, the bootloader automatically rolls back to the previous verified firmware image.",
+   "words": "Firmware-Update, Funkverteilung, Rollout, OTA, firmware, canary, Geräteaktualisierung"
+  },
+  {
+   "replaces": null,
+   "kind": "decision",
+   "title": "Partnerprogramm für Food-Creator und Blogs",
+   "text": "Koch-Creator, Food-Blogger und Ernährungs-Newsletter erhalten über unser Partnerprogramm persönliche Empfehlungslinks mit einer dreißigtägigen Zuordnungsfrist für vermittelte Jahresabos und Pebble-Pakete. Provisionen werden monatlich nach Ablauf der Widerrufsfrist automatisiert abgerechnet. Alle Partner verpflichten sich vertraglich zu transparenter Werbekennzeichnung gemäß Medienstaatsvertrag und verzichten auf irreführende Gesundheitsversprechen.",
+   "words": "Empfehlungsprogramm, Provision, Kooperationen, affiliate, creators, partnerships, Partnermodell"
+  },
+  {
+   "replaces": null,
+   "kind": "decision",
+   "title": "Incident severity and public status updates",
+   "text": "Production outages are classified from SEV1 for total meal-plan or hardware-sync unavailability down to SEV3 for isolated non-blocking bugs. During SEV1 and SEV2 events, the on-call engineer posts an initial notice on the public status page within fifteen minutes and shares updates every thirty minutes until service stabilizes. Every major incident concludes with a blameless postmortem documenting root cause and concrete follow-up items within forty-eight hours.",
+   "words": "Störungsmanagement, Bereitschaftsdienst, Statusseite, incidents, on-call, postmortem, Ausfallmeldung"
+  },
+  {
+   "replaces": null,
+   "kind": "decision",
+   "title": "Adapter für Supermarkt- und Lieferdienst-Anbindungen",
+   "text": "Die Übergabe von Einkaufslisten an Online-Supermärkte und regionale Lieferdienste erfolgt über gekapselte Händler-Adapter, die standardisierte Produktkategorien auf das jeweilige Sortiment abbilden. PantryPilot speichert niemals Zugangsdaten oder Zahlungsmittel der externen Shops; der eigentliche Warenkorb-Export nutzt kurzlebige OAuth-Freigaben oder vorgefüllte Warenkorb-Links. Fällt ein einzelner Händler-Adapter aus, bleibt die reguläre Einkaufsliste ohne Einschränkung nutzbar.",
+   "words": "Lieferdienst, Schnittstelle, Supermarkt, grocery, integration, retail, Warenkorbexport"
+  },
+  {
+   "replaces": null,
+   "kind": "decision",
+   "title": "Partner portal for licensed nutritionists",
+   "text": "Registered dietitians and nutrition coaches can manage a dedicated practitioner workspace to publish curated weekly menu templates to client households. Clients receive read-only starting plans that they can freely customize without exposing private grocery notes back to the coach unless explicitly shared. Partner seats bill per active client household on a consolidated monthly invoice with volume tiers for larger practices.",
+   "words": "Ernährungsberatung, Fachkonto, Vorlagen, B2B, dietitians, practitioners, Partnerportal"
+  },
+  {
+   "replaces": null,
+   "kind": "decision",
+   "title": "Verschlüsselte Backups und Wiederherstellungsübungen",
+   "text": "Von allen produktiven Datenbanken entstehen stündliche Transaktionssicherungen sowie tägliche verschlüsselte Voll-Backups, die automatisch in eine geografisch getrennte zweite EU-Region repliziert werden. Einmal pro Quartal spielt das Infrastruktur-Team ein aktuelles Backup vollständig in eine isolierte Testumgebung ein und protokolliert Datenverlust- und Wiederanlaufzeiten. Unser Zielwert liegt bei maximal fünfzehn Minuten Datenverlust und unter sechzig Minuten Wiederherstellungsdauer.",
+   "words": "Datensicherung, Notfallplan, Wiederherstellung, backup, recovery, resilience, Ausfallsicherheit"
+  },
+  {
+   "replaces": null,
+   "kind": "decision",
+   "title": "Email deliverability and domain separation",
+   "text": "Transactional messages such as receipts, household invites, and security notices send from a dedicated mail subdomain isolated from seasonal recipe newsletters and product announcements. Both subdomains enforce strict SPF, DKIM, and DMARC rejection policies to safeguard sender reputation across major European and North American mailbox providers. Hard bounces automatically suppress future sends to the affected address while surfacing an in-app warning banner.",
+   "words": "Zustellbarkeit, Mailversand, Absenderdomain, deliverability, email, DMARC, Posteingang"
+  },
+  {
+   "replaces": null,
+   "kind": "decision",
+   "title": "Fachhandel und Vorführgeräte für Küchenläden",
+   "text": "Ausgewählte Küchenfachgeschäfte und Designläden können den Pebble ab einer Mindestabnahme von zehn Einheiten zu abgestuften Großhandelskonditionen beziehen. Jeder Handelspartner erhält ein speziell vorkonfiguriertes Ausstellungsgerät im selbstlaufenden Demo-Modus, das Kochschritte, Timer und Drehregler ohne aktive Internetverbindung vorführt. Werbematerialien und Aufsteller werden zentral bereitgestellt, damit das Produkt im Laden einheitlich präsentiert wird.",
+   "words": "Einzelhandel, Großhandel, Ausstellungsstück, retail, wholesale, showroom, Fachgeschäft"
+  },
+  {
+   "replaces": null,
+   "kind": "decision",
+   "title": "Open-source licensing and dependency patching",
+   "text": "Every release pipeline for the web backend, frontend, and Pebble firmware generates a signed software bill of materials and audits third-party licenses automatically. Copyleft licenses incompatible with proprietary firmware distribution fail the build immediately before packaging. Critical security advisories trigger an out-of-band patch window within forty-eight hours, while routine library upgrades batch into a weekly automated dependency review.",
+   "words": "Lizenzprüfung, Abhängigkeiten, Sicherheitsupdates, OSS, SBOM, dependencies, Schwachstellen"
+  },
+  {
+   "replaces": null,
+   "kind": "decision",
+   "title": "Moderation öffentlich geteilter Haushaltsrezepte",
+   "text": "Haushalte können eigene Rezepte optional für die PantryPilot-Community freigeben, sofern Fotos und Texte selbst erstellt wurden. Vor der öffentlichen Sichtbarkeit prüft ein automatischer Filter auf Spam, unangemessene Inhalte und offensichtlich unsichere Zubereitungsangaben wie unzureichende Garzeiten bei Geflügel. Jedes Community-Rezept besitzt eine Meldefunktion, über die gemeldete Einträge innerhalb eines Werktags geprüft und bei Regelverstößen entfernt werden.",
+   "words": "Inhaltsprüfung, Gemeinschaft, Meldefunktion, moderation, community, safety, Qualitätskontrolle"
+  },
+  {
+   "replaces": null,
+   "kind": "decision",
+   "title": "Employee equipment budget and product perks",
+   "text": "Every new team member receives an onboarding hardware allowance of EUR 2,500 to outfit a reliable home workstation, along with two complimentary Pebble devices and a lifetime PantryPilot Household membership for dogfooding in their own kitchen. Employees also have access to an annual EUR 1,200 learning stipend covering technical books, conferences, or culinary workshops that deepen domain empathy. Equipment remains company-maintained throughout employment.",
+   "words": "Arbeitsausstattung, Mitarbeitervorteile, Weiterbildung, perks, stipend, onboarding, Benefits"
+  }
+ ]
+}

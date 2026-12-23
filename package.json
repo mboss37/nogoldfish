@@ -1,0 +1,53 @@
+{
+  "name": "nogoldfish",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Memory for AI coding agents that knows which decision still counts. Works with Claude Code, Codex and Antigravity. One local file, no server.",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "mem": "dist/cli.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=22.16"
+  },
+  "scripts": {
+    "build": "node -e \"process.getBuiltinModule('fs').rmSync('dist', { recursive: true, force: true })\" && tsc -p tsconfig.build.json",
+    "test": "tsc --noEmit && node --test \"test/*.test.ts\"",
+    "prepublishOnly": "npm test && npm run build"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "typescript": "^7.0.2"
+  },
+  "keywords": [
+    "agent-memory",
+    "ai-memory",
+    "persistent-memory",
+    "llm-memory",
+    "memory",
+    "ai-agents",
+    "coding-agents",
+    "ai-coding",
+    "claude",
+    "claude-code",
+    "codex",
+    "cursor",
+    "antigravity",
+    "agents-md",
+    "context-engineering",
+    "developer-tools",
+    "cli",
+    "sqlite"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mboss37/nogoldfish.git"
+  },
+  "homepage": "https://github.com/mboss37/nogoldfish#readme",
+  "bugs": "https://github.com/mboss37/nogoldfish/issues",
+  "author": "mboss37 (https://github.com/mboss37)"
+}

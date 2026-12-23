@@ -1,0 +1,692 @@
+{
+ "notes": [
+  {
+   "id": 1,
+   "kind": "decision",
+   "title": "Flat-rate service packages override hourly labor calculation",
+   "text": "In RadTakt we compute standard inspections from fixed entries in service_packages instead of multiplying mechanic minutes by hourly_rate_cents. Early pilot shops found that billing minor tune-ups by elapsed bench time caused disputes whenever a junior mechanic took 15 minutes longer than a master technician on the same brake bleed. When a work_order_item references a package_id, the pricing engine locks the package price and suppresses automatic labor_minutes billing for included checklist steps. Extra work discovered mid-repair is appended as separate hourly line items so package margins stay predictable and customers see clear line-item separation.",
+   "words": "Festpreis, Pauschale, pricing, Wartungspaket, flatrate, Tarif, service"
+  },
+  {
+   "id": 2,
+   "kind": "rule",
+   "title": "Round workshop labor time to 10-minute AW units",
+   "text": "All billable repair labor outside fixed packages must be stored as integer aw_units where one Arbeitswert equals 10 minutes, never as floating-point hours. The timer service rounds upward only after a 2-minute grace threshold so an 11-minute quick fix bills 1 AW while a 13-minute repair bills 2 AW. Do not change rounding inside the frontend calculator alone; both the API pricing service and the mobile bench app read aw_grace_minutes from workshop_settings to prevent quote-to-invoice drift. Storing integers avoids recurring IEEE-754 cent discrepancies when multiplying 1/6-hour fractions across multi-step drivetrain overhauls.",
+   "words": "Arbeitswert, Zeiterfassung, labor, Stundensatz, rounding, Minuten, Taktung"
+  },
+  {
+   "id": 3,
+   "kind": "decision",
+   "title": "Kostenvoranschlag-Freigabegrenze bei 15 Prozent Überschreitung",
+   "text": "In RadTakt sperrt der Auftragsstatus automatisch zusätzliche Arbeiten, sobald die aktualisierte Summe den freigegebenen Kostenvoranschlag um mehr als 15 Prozent überschreitet. Wir haben diesen Standardwert in quote_variance_limit_pct hinterlegt, weil kleine Werkstätten im deutschen Verbraucherrecht sonst häufig auf nicht abgesprochenen Zusatzkosten sitzen bleiben. Sobald ein Mechaniker verschlissene Kassetten oder Bremsscheiben ergänzt und das Limit reißt, wechselt der Auftrag auf awaiting_customer_approval und verschickt einen Freigabe-Link per App-Push oder SMS. Werkstätten dürfen die Schwelle senken, aber aus Haftungsgründen nicht über 20 Prozent anheben.",
+   "words": "Kostenvoranschlag, quote, Freigabe, estimate, Überschreitung, Preisgrenze, approval"
+  },
+  {
+   "id": 4,
+   "kind": "event",
+   "title": "Express surcharge stayed attached after rescheduling to standard turnaround",
+   "text": "On Nov 14 a Munich pilot shop reported that three customers were billed the 29 EUR same-day express_fee_cents even though they had moved their drop-off to the following week for normal turnaround. Root cause was PATCH /api/v1/appointments/:id updating dropoff_at and promised_ready_at without re-evaluating the derived express_service flag on the linked quote_draft. Because express fees are persisted as explicit line items once confirmed, the stale surcharge survived into invoice finalization. We patched the reschedule handler to strip auto-generated express line items whenever turnaround exceeds 24 hours and added a regression test covering date shifts.",
+   "words": "Eilzuschlag, surcharge, Express, Aufpreis, pricing, Gebühr, turnaround"
+  },
+  {
+   "id": 5,
+   "kind": "rule",
+   "title": "Display gross prices for retail riders and net prices for fleet accounts",
+   "text": "Every quote screen and customer app estimate must branch on customer.account_type to decide whether prices render as Brutto or Netto. Retail B2C riders always see VAT-inclusive Brutto figures per German PAngV price-indication rules, whereas B2B cargo-bike fleets and leasing partners receive Netto unit prices with VAT summed at the bottom. Never toggle display_gross_prices by rounding the final Brutto back to Netto in the UI, because 19 percent USt creates 1-cent mismatches across repeated quantities. Always store canonical net_unit_cents and tax_rate_bps on quote_line_items and let MoneyFormatter compute the display mode.",
+   "words": "Brutto, Netto, pricing, Mehrwertsteuer, gross, Anzeige, PAngV"
+  },
+  {
+   "id": 6,
+   "kind": "idea",
+   "title": "Seasonal winter tune-up bundle pricing for off-peak months",
+   "text": "Most small bike shops face empty benches between November and February and huge backlogs in April. We could add a promo_windows table that lets workshop owners schedule discounted winter inspection bundles or free bike-storage weeks without editing base service_packages prices. When a rider picks a drop-off date inside an active promo window in the customer app, the quote engine would attach a non-stackable seasonal discount line item automatically. Keeping seasonal overrides time-boxed prevents mechanics from forgetting to restore spring pricing in March and gives us clean conversion metrics on off-peak bookings.",
+   "words": "Saisonpreis, Rabatt, seasonal, Wintercheck, discount, Aktion, bundle"
+  },
+  {
+   "id": 7,
+   "kind": "how-to",
+   "title": "Update workshop hourly rates without mutating open quotes",
+   "text": "When a workshop raises its hourly labor rate in Settings > Pricing, never run an UPDATE against existing quote_line_items or active work orders. Instead, insert a new versioned row in workshop_rate_cards with effective_from set to the chosen date and leave historical rows untouched. Quote creation snapshots hourly_rate_cents directly onto each line item so open quotes remain honorably priced for their 14-day validity window. If a shop also wants package prices recalculated from the new rate, run radtakt-cli pricing:recalc-packages --workshop-id <id> --dry-run first and confirm the diff with the owner before applying.",
+   "words": "Stundensatz, Tarif, rate, Preisanpassung, pricing, Kalkulation, catalog"
+  },
+  {
+   "id": 8,
+   "kind": "rule",
+   "title": "Aufschlagskalkulation für Ersatzteile nach Einkaufspreisstufen",
+   "text": "Verkaufspreise für Ersatzteile ohne UVP werden in RadTakt nicht mit einem pauschalen Faktor berechnet, sondern über gestaffelte Margen in part_markup_tiers. Ein fixer Aufschlag von 80 Prozent führt bei einem 1,50-Euro-Schaltzug zu lächerlichen Deckungsbeiträgen und macht einen 650-Euro-E-Bike-Akku gegenüber Onlinehändlern unverkäuflich. Deshalb greifen absteigende Faktoren von 2,6 bei Kleinteilen unter 5 Euro bis 1,28 ab 250 Euro Einkaufspreis. Änderungen an den Staffeln dürfen nur neu angelegte Artikel oder explizit markierte Lagerimporte neu kalkulieren und niemals manuell überschriebene Festpreise im Shop-Katalog zerstören.",
+   "words": "Marge, Aufschlag, markup, Einkaufspreis, Kalkulation, Ersatzteilpreis, pricing"
+  },
+  {
+   "id": 9,
+   "kind": "event",
+   "title": "Quote expiration cron canceled jobs already checked into the workshop",
+   "text": "The nightly expire_stale_quotes job mistakenly marked 11 active repairs as expired at our Augsburg pilot shop after a busy holiday week. Those quotes were older than 14 days because customers booked early, dropped off their bikes on time, and mechanics began work without clicking the separate quote_accepted button. Since the cron only filtered on status = 'sent' and expires_at < NOW(), it closed work orders that already had intake_checked_in_at populated and parts reserved. We fixed the query to exclude any quote linked to a checked-in work order and added a guard that converts status to accepted automatically on bike intake.",
+   "words": "Angebot, Ablauf, expiry, Kostenvoranschlag, Stornierung, quote, validity"
+  },
+  {
+   "id": 10,
+   "kind": "decision",
+   "title": "Use passwordless magic links for customer app login",
+   "text": "Bike owners typically open the RadTakt customer app only once or twice a year for spring servicing or a flat tire, which led to a 62 percent password-reset rate during our first beta. We replaced customer passwords with single-use 15-minute magic links stored hashed in auth_magic_links and sent via email or deep link. Mechanics and shop owners still use email plus password with optional MFA on the web dashboard, because staff sign in daily. Removing customer passwords cut login support tickets drastically and eliminated credential-stuffing alerts against the public booking API.",
+   "words": "Anmeldung, login, MagicLink, Passwortlos, auth, Zugang, customer"
+  },
+  {
+   "id": 11,
+   "kind": "rule",
+   "title": "Shared bench tablet PIN switching must preserve staff audit attribution",
+   "text": "Small workshops usually keep one rugged tablet mounted near the repair stands where three or four mechanics log work throughout the day. Rather than forcing full OAuth logout every five minutes, the tablet holds a device-scoped workshop session and prompts for a 4-digit mechanic_pin before mutating a work order or signing off a safety checklist. Every API call must carry X-Acting-Staff-Token derived from that PIN check so work_order_events records the real staff_id rather than a generic kiosk user. PIN sessions auto-lock after 3 minutes of inactivity and can never access payout settings or DATEV exports.",
+   "words": "Kiosk, PIN, Anmeldung, Tablet, auth, Mitarbeiter, attribution"
+  },
+  {
+   "id": 12,
+   "kind": "event",
+   "title": "SMS-OTP-Login scheiterte an fehlender Vorwahl-Normalisierung",
+   "text": "Beim Rollout des SMS-Einmalcodes im Kundenportal meldeten mehrere Fahrer, dass ihre vorherigen Fahrräder und Rechnungen nach dem erneuten Einloggen verschwunden waren. Ursache war eine fehlende E.164-Normalisierung im Auth-Endpoint: Ein Kunde, der am Tresen mit 0171-445566 angelegt wurde und sich später per App mit +49171445566 anmeldete, erzeugte einen zweiten Eintrag in customer_accounts. Zudem verwarf der OTP-Validator führende Nullen unterschiedlich zwischen iOS- und Web-Client. Wir nutzen jetzt libphonenumber serverseitig vor jedem Lookup, haben Dubletten per Skript zusammengeführt und einen Unique-Index auf phone_e164 gesetzt.",
+   "words": "SMS, OTP, Anmeldung, Telefonnummer, login, Verifizierung, Vorwahl"
+  },
+  {
+   "id": 13,
+   "kind": "how-to",
+   "title": "Rotate JWT signing keys without logging out bench tablets",
+   "text": "To rotate the RS256 access-token signing key safely during business hours, generate a new keypair with a distinct kid and publish both the new and previous public keys at /.well-known/jwks.json first. Set AUTH_JWKS_ACTIVE to the new key ID while keeping the old key in AUTH_JWKS_PREVIOUS for at least 24 hours so refresh flows on workshop tablets and backgrounded customer apps validate cleanly. Verify token verification with radtakt-cli auth:verify-jwks --env prod before removing the retired key from environment secrets. Never overwrite the sole active key in place, as that triggers instant 401 errors across every mounted bench iPad.",
+   "words": "Token, JWT, Schlüsselrotation, signing, auth, Sitzung, keys"
+  },
+  {
+   "id": 14,
+   "kind": "rule",
+   "title": "Enforce workshop tenant isolation exclusively from verified JWT claims",
+   "text": "Every backend query touching work orders, invoices, customers, or stock must derive workshop_id solely from the authenticated session claim and never from URL query parameters or JSON request bodies. During code review we caught an export endpoint that accepted ?workshop_id= for convenience while only checking whether the user had role = 'owner'. We now bind app.current_workshop_id on each Postgres transaction via middleware and enforce Row-Level Security policies on all tenant tables as defense in depth. Admin support impersonation must go through an explicit audited impersonation token with a 30-minute TTL.",
+   "words": "Mandantentrennung, tenant, Berechtigung, auth, Zugriff, isolation, Sicherheit"
+  },
+  {
+   "id": 15,
+   "kind": "decision",
+   "title": "Keep workshop staff and customer accounts in separate auth realms",
+   "text": "We intentionally split staff_users and customer_accounts into separate tables and OAuth issuers instead of modeling one unified users table with roles. Mechanics frequently register their own bikes as customers at neighboring RadTakt shops or test the customer app with their work email address. A unified table caused constant email-uniqueness collisions and risked leaking staff permissions into customer-facing endpoints if a route forgot a role guard. Separate realms mean clean token audiences (aud='radtakt-staff' vs aud='radtakt-customer') and independent session lifetimes tuned to each device profile.",
+   "words": "Benutzerkonten, realm, login, Rollen, auth, Trennung, accounts"
+  },
+  {
+   "id": 16,
+   "kind": "event",
+   "title": "Concurrent refresh requests logged out front desk during morning rush",
+   "text": "Between 08:00 and 08:30 several workshops reported getting kicked back to the login screen right as they opened the intake calendar and pending invoices in two browser tabs. Both tabs detected an expired 15-minute access token and fired POST /auth/refresh within 50 milliseconds of each other. Our refresh-token reuse detector saw the second request presenting an already-rotated token, assumed theft, and revoked the entire token family. We added a 10-second idempotency grace window in Redis keyed by previous_token_hash and coordinated browser tab refreshes via BroadcastChannel so only one tab calls the endpoint.",
+   "words": "Sitzung, refresh, Abmeldung, session, token, login, Logout"
+  },
+  {
+   "id": 17,
+   "kind": "how-to",
+   "title": "Gesperrten Mitarbeiterzugang nach Fehlversuchen wieder freischalten",
+   "text": "Nach fünf falschen Passwort- oder PIN-Eingaben sperrt RadTakt den Mitarbeiterzugang für 30 Minuten sowohl in der Tabelle login_lockouts als auch über den Redis-Zähler auth:fail:<staff_id>. Wenn ein Werkstattinhaber während des Berufsverkehrs telefonisch um sofortige Entsperrung bittet, zuerst per Support-PIN die Identität prüfen und dann radtakt-cli auth:unlock-staff --email <mail> --reason '<ticket>' ausführen. Das Skript löscht beide Sperren atomar und schreibt einen Pflichteintrag ins audit_log. Niemals manuell nur die SQL-Zeile löschen, weil sonst der Redis-Rate-Limiter weiterhin HTTP 429 zurückgibt.",
+   "words": "Sperre, lockout, Zugang, Entsperrung, auth, Passwort, login"
+  },
+  {
+   "id": 18,
+   "kind": "idea",
+   "title": "Require passkey step-up auth before editing SEPA payout IBANs",
+   "text": "Workshop owners rarely touch bank details in workshop_payout_profiles, making IBAN hijacking a high-impact fraud vector if a front-desk workstation is left unlocked. Adding WebAuthn passkey step-up verification specifically for payout IBAN changes, Stripe Connect re-linking, and tax ID edits would protect funds without slowing down everyday ticket intake. Owners could register Face ID or Touch ID on their phone once during onboarding and approve sensitive profile edits on demand. Until we build full passkey recovery codes, we should keep a 48-hour email notification freeze whenever a payout IBAN changes.",
+   "words": "Passkey, WebAuthn, Sicherheit, login, ZweiFaktor, Auszahlung, auth"
+  },
+  {
+   "id": 19,
+   "kind": "decision",
+   "title": "Schedule workshop capacity by mechanic AW minutes instead of fixed slots",
+   "text": "Early prototypes offered six generic appointment slots per day, which broke down immediately because one e-bike motor swap consumes 120 minutes while a puncture repair takes 15 minutes. RadTakt now schedules against daily_capacity_aw derived from rostered mechanics minus lunch and admin overhead. Each selectable service in the booking flow carries estimated_aw, and the availability solver sums remaining AW capacity per day alongside a separate drop-off counter cap so ten riders do not all arrive at 09:00. This keeps the workshop evenly loaded without hiding short quick-fix slots when big jobs fill the bench.",
+   "words": "Kapazität, Terminplanung, scheduling, Auslastung, capacity, Werkstattplan, slots"
+  },
+  {
+   "id": 20,
+   "kind": "rule",
+   "title": "Pufferzeit für Lastenräder und E-Bikes bei der Arbeitsplatz-Zuweisung",
+   "text": "Lastenräder und schwere S-Pedelecs dürfen im Terminplaner ausschließlich auf Hebebühnen mit bay_type = 'cargo_lift' eingebucht werden, da normale Montageständer das Gewicht nicht sicher tragen. Zusätzlich fügt der Scheduler über appointment_buffers automatisch 15 Minuten Rüst- und Rangierzeit hinzu, wenn das ausgewählte Kundenrad als cargo_bike oder e_bike_heavy markiert ist. Diese Pufferzeit wird nicht an den Kunden berechnet, blockiert aber zuverlässig die Kapazität der jeweiligen Bühne im Tagesplan. Ohne diesen Puffer liefen Werkstätten mit vielen Urban-Arrow- und Riese-und-Müller-Rädern regelmäßig zwei Stunden hinter dem Zeitplan.",
+   "words": "Lastenrad, Pufferzeit, Termin, Hebebühne, scheduling, buffer, Kapazität"
+  },
+  {
+   "id": 21,
+   "kind": "event",
+   "title": "October DST change shifted recurring workshop opening hours by one hour",
+   "text": "After the autumn daylight-saving switch in Europe/Berlin, every workshop's Monday booking slots appeared from 10:00 to 19:00 instead of 09:00 to 18:00 in the customer app. The original migration stored weekly_hours.open_time as TIMETZ anchored to summer CEST offsets rather than plain wall-clock TIME paired with workshop.timezone. When the availability generator instantiated dates in winter CET, Postgres preserved the +02:00 offset and shifted local times forward by an hour. We migrated opening hours to timezone-naive TIME columns combined with explicit IANA timezone conversion in Luxon and added DST boundary tests for March and October.",
+   "words": "Zeitumstellung, Öffnungszeiten, timezone, Terminkalender, DST, scheduling, Uhrzeit"
+  },
+  {
+   "id": 22,
+   "kind": "how-to",
+   "title": "Block half-day workshop closures for sick mechanics or stocktake",
+   "text": "When a mechanic calls in sick or a shop closes an afternoon for inventory, create a record in capacity_overrides with start_at, end_at, and delta_aw set to the lost bench minutes rather than editing the weekly template. The availability service subtracts active overrides immediately for new customer bookings while leaving existing confirmed appointments intact. Afterward, run the UI action Check Affected Bookings, which queries POST /api/v1/schedule/rebalance-preview to highlight overbooked days in amber so the front desk can call riders to reschedule. Never auto-cancel confirmed bike drop-offs when inserting an override.",
+   "words": "Schließzeit, Ausfall, Kapazität, closure, Dienstplan, scheduling, override"
+  },
+  {
+   "id": 23,
+   "kind": "rule",
+   "title": "Reserve a daily walk-in standby quota separate from online bookings",
+   "text": "Small bike shops cannot turn away commuters arriving at 08:30 with a snapped chain or flat tire, even during peak May booking weeks. Every workshop configures walkin_reserve_pct (default 15 percent of daily_capacity_aw), which the online booking engine excludes when computing customer app availability. If unused walk-in capacity remains after 10:00 local workshop time, a scheduled trigger optionally releases half of the reserve for same-day quick-fix bookings. Do not merge walk-in reserve into general buffer minutes, because owners rely on separate reporting to tune how many emergency drop-ins they absorb.",
+   "words": "Laufkundschaft, walkin, Kontingent, Terminreserve, standby, scheduling, Puffer"
+  },
+  {
+   "id": 24,
+   "kind": "decision",
+   "title": "Keine automatische Stornierung bei verspäteter Fahrradabgabe ohne Rückruf",
+   "text": "Wir haben uns bewusst gegen eine automatische No-Show-Stornierung nach 15 Minuten Verspätung entschieden, obwohl manche Werkstätten zuerst danach fragten. Im Fahrradalltag schieben Kunden ihr defektes Rad oft zu Fuß oder kommen wegen Regen eine Stunde später am Tresen an. Statt den Termin automatisch freizugeben und den Fahrer vor verschlossener Annahme stehen zu lassen, wechselt RadTakt nach einer 90-minütigen Kulanzzeit auf den Status late_dropoff und zeigt am Tresen einen Hinweis zum kurzen Rückruf an. Erst wenn ein Mitarbeiter aktiv auf No-Show klickt, wird die gebundene AW-Kapazität wieder für den Nachmittag freigegeben.",
+   "words": "Verspätung, noshow, Stornierung, Abgabe, appointment, Kulanz, Termin"
+  },
+  {
+   "id": 25,
+   "kind": "event",
+   "title": "Race condition double-booked the last morning drop-off window",
+   "text": "During a sunny Saturday morning launch, two riders booked the final 09:00 drop-off slot at the same shop within 400 milliseconds of each other. Both requests read remaining_dropoffs = 1 from the cached availability query before either transaction inserted into appointments. Because we relied on application-level validation without row locking, both inserts committed and the shop ended up over-capacity at opening. We resolved this by introducing a workshop_slot_counters table locked with SELECT ... FOR UPDATE inside the booking transaction and expiring temporary 5-minute slot_holds cleanly if checkout is abandoned.",
+   "words": "Doppelbuchung, race, Terminslot, booking, Sperre, concurrency, appointment"
+  },
+  {
+   "id": 26,
+   "kind": "how-to",
+   "title": "Reassign a booked job to another mechanic without spamming the customer",
+   "text": "Dispatchers frequently drag work orders between mechanics on the morning bench board when someone finishes early or a specialist takes over a suspension fork service. Call PATCH /api/v1/work-orders/:id/assign with the new staff_id and bay_id; this endpoint intentionally suppresses customer push and SMS notifications as long as dropoff_at and promised_ready_at remain unchanged. Only when reassignment shifts promised_ready_at by more than 30 minutes should the frontend open the optional Notify Customer modal. Always verify that the target mechanic holds the required e_bike_certified skill tag when moving motor-diagnostic jobs.",
+   "words": "Zuweisung, Mechaniker, dispatch, Umbuchung, assignment, Werkstattplan, schedule"
+  },
+  {
+   "id": 27,
+   "kind": "idea",
+   "title": "Automatische Warteliste für abgesagte Frühjahrstermine im Kundenportal",
+   "text": "Zwischen März und Juni sind Werkstätten oft drei Wochen im Voraus ausgebucht, gleichzeitig fallen kurzfristig rund acht Prozent der Termine durch Krankheit oder Wetter aus. Eine optionale Warteliste pro Werkstatt und Servicekategorie könnte Kunden benachrichtigen, sobald ein passendes AW-Fenster innerhalb der nächsten 48 Stunden frei wird. Um Chaos zu vermeiden, würde ein 30-Minuten-Reservierungslink an maximal drei wartende Fahrer gleichzeitig geschickt, nach dem Prinzip Wer zuerst bestätigt, erhält den Termin. Werkstätten behalten dabei per Schalter die Kontrolle, ob die Warteliste auch Lastenräder zulässt.",
+   "words": "Warteliste, waitlist, Absage, Nachrücker, appointment, Terminlücke, booking"
+  },
+  {
+   "id": 28,
+   "kind": "rule",
+   "title": "Factor supplier parts lead time into promised pickup dates",
+   "text": "The booking confirmation flow must never promise a pickup timestamp earlier than parts arrival plus bench installation time. Whenever a scheduled work order includes required_parts whose stock_on_hand minus qty_reserved is below qty_needed, the date estimator queries supplier_lead_days (default 2 business days for Hartje and Paul Lange orders placed before 15:00) and pushes promised_ready_at forward by that ETA plus 4 workshop hours. Mechanics can manually override promised_ready_at if they plan to source a part locally, which records an override_reason so customer support sees why the standard safety margin was bypassed.",
+   "words": "Abholtermin, Lieferzeit, leadtime, Fertigstellung, pickup, scheduling, Zusage"
+  },
+  {
+   "id": 29,
+   "kind": "rule",
+   "title": "Generate strictly sequential gapless invoice numbers per workshop and year",
+   "text": "German GoBD tax auditing expects chronological, gap-free invoice numbers per legal entity, so RadTakt never assigns an invoice_number when creating a draft. Draft invoices carry only a UUID until the mechanic clicks Finalize, at which point a serializable transaction increments invoice_sequences for (workshop_id, fiscal_year) and formats e.g. RE-2026-00412. Do not use Postgres SERIAL or BIGSERIAL columns for visible invoice numbers, because rolled-back transactions leave permanent gaps that trigger tax-auditor questions. If PDF rendering fails after numbering, retry rendering asynchronously rather than rolling back the sequence increment.",
+   "words": "Rechnungsnummer, GoBD, Nummernkreis, sequential, invoice, Buchhaltung, fortlaufend"
+  },
+  {
+   "id": 30,
+   "kind": "decision",
+   "title": "Stornorechnung statt Löschen finalisierter Rechnungen nach GoBD",
+   "text": "Sobald eine Rechnung in RadTakt den Status finalized erreicht, verbieten sowohl API als auch Datenbank-Trigger jedes Löschen oder nachträgliche Ändern von Positionen, Beträgen und Kundendaten. Stattdessen erzeugt die Funktion Rechnung korrigieren eine unveränderliche Stornorechnung vom Typ credit_note mit eigener laufender Nummer und direktem Verweis über original_invoice_id. Diese Architektur erfüllt die Grundsätze zur ordnungsmäßigen Führung elektronischer Bücher (GoBD) und sorgt im DATEV-Export für saubere Gegenbuchungen ohne manuelle Nacharbeit beim Steuerberater. Entwürfe im Status draft bleiben bis zur Finalisierung frei bearbeitbar.",
+   "words": "Stornorechnung, Gutschrift, creditnote, GoBD, Rechnung, Korrektur, immutable"
+  },
+  {
+   "id": 31,
+   "kind": "event",
+   "title": "Stripe webhook retries created duplicate payment ledger rows",
+   "text": "During a brief database failover on Oct 3, Stripe retried payment_intent.succeeded webhooks three times for four terminal card taps, inserting duplicate rows in the payments table and making those invoices look overpaid. The webhook controller only checked if invoice.status !== 'paid' before inserting, which failed under concurrent delivery. We added a UNIQUE constraint on payments(provider, provider_payment_id) with ON CONFLICT DO NOTHING and wrapped ledger insertion plus invoice balance recalculation inside a single transaction. After deduplicating the four affected rows, we backfilled an idempotency test suite replaying identical webhook payloads.",
+   "words": "Zahlung, Webhook, Stripe, Duplikat, payment, Buchung, ledger"
+  },
+  {
+   "id": 32,
+   "kind": "how-to",
+   "title": "Export monthly DATEV Buchungsstapel CSV for a workshop tax advisor",
+   "text": "To generate the monthly accounting export, open Accounting > DATEV Export or run radtakt-cli export datev --workshop-id <id> --month 2026-11. The exporter maps finalized invoices, credit notes, and cash or card settlements to SKR03 accounts by default (8400 for 19 percent revenue, 1000 for cash register, 1360 for card clearing) unless the workshop selected SKR04 in accounting_settings. Always output Windows-1252 encoded CSV with German decimal commas and the mandatory EXTF header row, because many DATEV Kanzlei-Rechnungswesen imports silently garble umlauts in UTF-8 files. Include the companion PDF archive ZIP so Belegbilder link cleanly.",
+   "words": "DATEV, Steuerberater, Buchhaltung, export, SKR03, accounting, Buchungsstapel"
+  },
+  {
+   "id": 33,
+   "kind": "decision",
+   "title": "Support split invoicing for employer bike-leasing repairs",
+   "text": "JobRad, BusinessBike, and Eurorad leasing contracts cover approved wear-and-tear maintenance up to an annual budget, while upgrades like custom pedals or child seats must be paid privately by the rider. Rather than forcing mechanics to open two separate work orders for the same bike, RadTakt lets each work_order_item carry a payer_type ('leasing_portal' or 'customer'). On completion, the billing service splits the job into a portal-billed invoice with the leasing contract ID and a separate retail receipt for customer-paid extras. Both documents reference the same work_order_id so service history stays unified in the customer app.",
+   "words": "Dienstrad, Leasing, Splitrechnung, invoice, JobRad, Abrechnung, billing"
+  },
+  {
+   "id": 34,
+   "kind": "rule",
+   "title": "Kassenbon-Pflicht und TSE-Signatur bei Barzahlung am Werkstatttresen",
+   "text": "Jede Barzahlung und EC-Terminal-Buchung über die integrierte Tresenkasse muss vor dem Drucken des Belegs über die Fiskaly-Cloud-TSE signiert werden, um die deutsche KassenSichV einzuhalten. Die Antwortfelder tse_transaction_id, signature_counter und qr_code_data werden unveränderlich in cash_register_receipts gespeichert und als QR-Code auf dem 80mm-Thermobon sowie auf PDF-Quittungen abgedruckt. Fällt die Internetverbindung kurzzeitig aus, darf der Tresen im Offline-Notfallmodus weiter kassieren, muss aber den Vermerk TSE ausgefallen drucken und die Nachmeldung sofort nach Wiederverbindung anstoßen.",
+   "words": "Kassenbon, TSE, Barzahlung, KassenSichV, receipt, Quittung, Kasse"
+  },
+  {
+   "id": 35,
+   "kind": "event",
+   "title": "One-cent rounding mismatch between PDF invoice total and card terminal charge",
+   "text": "Several shops noticed that invoices with five or more small parts showed e.g. 84.16 EUR on the printed PDF while the SumUp card terminal charged 84.15 EUR, leaving a permanent 1-cent open balance in the dashboard. Investigation showed the PDF template rounded 19 percent VAT on each individual line item and summed them, whereas the payment service summed net line amounts first and applied VAT once at the invoice level. We removed all tax arithmetic from the Handlebars PDF renderer and standardized both PDF generation and terminal amount handoff on InvoiceTotalsCalculator, which rounds VAT per tax-rate bucket at the invoice level.",
+   "words": "Rundung, Mehrwertsteuer, Cent, invoice, Kartenzahlung, Differenz, rounding"
+  },
+  {
+   "id": 36,
+   "kind": "how-to",
+   "title": "Re-issue a finalized invoice after a customer supplies a company VAT ID",
+   "text": "Riders occasionally pay at the counter as private consumers and email the next day asking for a company invoice with their business address and USt-IdNr. Do not edit the finalized invoice record in the database. Use the UI action Correct Billing Address (POST /api/v1/invoices/:id/reissue), which issues a full credit_note referencing the original invoice, clones the exact line items into a new finalized invoice with the updated billing_address and vat_id, and re-links the settled payment via an internal clearing entry so cash and card totals stay balanced. Remind the shop to send both the credit note and the new invoice PDF to the customer.",
+   "words": "Rechnungskorrektur, UStId, Adressänderung, reissue, invoice, Storno, billing"
+  },
+  {
+   "id": 37,
+   "kind": "idea",
+   "title": "Automated payment reminder cadence for overdue B2B fleet invoices",
+   "text": "Workshops servicing delivery fleets and hotel rental bikes send monthly consolidated invoices on 14-day SEPA transfer terms, and chasing late payers manually eats hours every Friday. We could introduce a dunning_schedules module that sends a polite Zahlungserinnerung 5 days after due_at, a first formal Mahnung at 15 days with an optional 5 EUR fee, and flags the account for owner review at 30 days. Crucially, each fleet account needs a one-click pause_dunning toggle when a line item is under dispute so the system never sends harsh reminders while the workshop is actively resolving a warranty question.",
+   "words": "Mahnung, Zahlungserinnerung, dunning, Überfällig, SEPA, invoice, Forderung"
+  },
+  {
+   "id": 38,
+   "kind": "decision",
+   "title": "Kleinunternehmerregelung nach Paragraph 19 UStG als Mandantenflag",
+   "text": "Viele mobile Ein-Mann-Fahrradwerkstätten starten unter der Kleinunternehmerregelung und dürfen keine Umsatzsteuer auf ihren Rechnungen ausweisen. Über das Mandantenflag workshop_settings.is_small_business sperrt RadTakt alle Steuersätze auf 0 Prozent, blendet die Mehrwertsteuer-Spalte im PDF-Layout aus und druckt automatisch den Pflichthinweis gemäß Paragraph 19 UStG in die Fußzeile. Wechselt ein Betrieb zum Jahreswechsel in die Regelbesteuerung, greift die Umstellung erst für Rechnungen mit Leistungsdatum ab dem neuen Geschäftsjahr, sodass Rückrechnungen für Dezember weiterhin korrekt steuerfrei bleiben.",
+   "words": "Kleinunternehmer, Umsatzsteuer, tax, Steuerbefreiung, invoice, Mandant, UStG"
+  },
+  {
+   "id": 39,
+   "kind": "decision",
+   "title": "Store frame numbers and drivetrain specs in customer bike profiles",
+   "text": "The customer app lets riders maintain a garage of bikes in customer_bikes capturing frame_number, brand, model, motor_system, drivetrain_speed, and tire_etrto. During booking, picking a saved bike attaches those specs directly to the work order so mechanics immediately see whether a bike runs Bosch Smart System, Shimano Steps, or a belt drive before the rider arrives. Storing frame_number also helps customers after theft by letting them export a proof-of-service PDF with workshop stamps. Mechanics can enrich missing fields at the bench, and updates flow back to the rider's garage automatically.",
+   "words": "Fahrradprofil, Rahmennummer, bike, Garage, Kundenapp, Ausstattung, profile"
+  },
+  {
+   "id": 40,
+   "kind": "event",
+   "title": "Status toggling triggered 14 ready-for-pickup push alerts for one bike",
+   "text": "A customer in Freiburg complained after receiving 14 identical push notifications saying their commuter bike was ready for pickup within ten minutes. The mechanic had marked the job ready, noticed a missing brake-pad note, moved it back to qa_check, edited lines, and repeatedly hit Save while switching tabs, firing the work_order.status_changed event each time. We fixed the notification worker by persisting notified_ready_at on the work_orders row and ignoring subsequent ready transitions unless a mechanic explicitly clicks Resend Pickup Alert. We also added a 5-minute debounce queue for non-urgent status pushes.",
+   "words": "Benachrichtigung, Push, Abholbereit, notification, Spam, status, Kundenapp"
+  },
+  {
+   "id": 41,
+   "kind": "how-to",
+   "title": "Test universal deep links for quote approvals on iOS and Android",
+   "text": "Approval SMS and email buttons point to https://radtakt.app/q/:token so riders with the customer app installed jump straight into the QuoteApprovalScreen while everyone else lands on the responsive web approval view. Before releasing mobile builds, verify that /.well-known/apple-app-site-association and /.well-known/assetlinks.json return HTTP 200 with Content-Type application/json and no redirects, otherwise iOS silently falls back to Safari. Test cold-start routing using xcrun simctl openurl booted https://radtakt.app/q/test-token on iOS and adb shell am start -a android.intent.action.VIEW on Android, confirming expired tokens show a helpful workshop phone number.",
+   "words": "DeepLink, Freigabe, Kundenapp, routing, mobile, UniversalLink, approval"
+  },
+  {
+   "id": 42,
+   "kind": "rule",
+   "title": "Foto-Uploads im Buchungsfluss auf drei komprimierte Bilder begrenzen",
+   "text": "Kunden laden bei der Online-Terminbuchung gerne Fotos von verbogenen Schaltaugen oder Rissen im Reifen hoch, was die Arbeitsvorbereitung enorm beschleunigt. Um mobile Datenvolumen und S3-Speicherkosten niedrig zu halten, komprimiert die Kunden-App jedes Bild vor dem Upload über presigned S3-URLs clientseitig auf maximal 1600 Pixel Kantenlänge im WebP-Format unter 1,2 MB und kappt die Anzahl auf drei Fotos pro Buchung. Zusätzlich müssen vor dem Hochladen sämtliche EXIF-Metadaten inklusive GPS-Koordinaten entfernt werden, damit im Sinne der DSGVO keine privaten Wohnadressen versehentlich in Anhangsdateien landen.",
+   "words": "Foto, Upload, Kompression, Datenschutz, Kundenapp, DSGVO, images"
+  },
+  {
+   "id": 43,
+   "kind": "decision",
+   "title": "Map eleven internal workshop states to five customer-facing timeline stages",
+   "text": "Workshop staff need granular bench statuses such as intake_pending, diagnostics, awaiting_warranty_rma, parts_ordered, in_progress, qa_check, and ready_for_pickup. Exposing all eleven states directly in the customer app caused anxious phone calls whenever riders saw technical terms like warranty_rma or escalated_master_tech. We introduced a pure mapping table in status_projection.ts that collapses internal states into five calm timeline milestones: Booked, Checked In, Waiting for Parts, In Repair, and Ready for Pickup. Internal status transitions still log full detail for mechanics while customers get a clean progress bar.",
+   "words": "Reparaturstatus, Timeline, Fortschritt, customerapp, Statusanzeige, stages, tracking"
+  },
+  {
+   "id": 44,
+   "kind": "event",
+   "title": "Offline service history crashed customer app after SQLite migration v14",
+   "text": "After shipping customer app build 2.4.1, Android users opening their past service receipts offline on the subway hit an immediate crash on startup. Migration v14 added a NOT NULL frame_number column to the cached_bikes SQLite table without providing a default value for existing rows synced under v13. Because the local database only holds a read-only cache of server-authoritative service history, we wrapped local migration runner errors in a safe recovery handler that drops and rebuilds the SQLite cache from /api/v1/customer/bootstrap on the next online launch, plus added automated upgrade tests from every prior schema version.",
+   "words": "Offline, Cache, Absturz, SQLite, migration, Kundenapp, crash"
+  },
+  {
+   "id": 45,
+   "kind": "rule",
+   "title": "Restrict SMS fallback strictly to urgent transactional repair events",
+   "text": "Push notifications are free, whereas Twilio SMS messages to German mobile numbers cost roughly 0.08 EUR per segment and carry strict UWG consent rules. RadTakt may fall back to SMS only when a rider has no active push token or has not opened a quote approval within 2 hours, and exclusively for three transactional templates: quote_approval_needed, bike_ready_for_pickup, and appointment_rescheduled. Never route seasonal reminders, review requests, or promotional bundles through the SMS gateway, even if a workshop owner asks for it. Enforce this via an explicit allowlist enum in sms_dispatcher.ts rather than per-caller flags.",
+   "words": "SMS, Benachrichtigung, Fallback, Twilio, transactional, Kundenapp, UWG"
+  },
+  {
+   "id": 46,
+   "kind": "how-to",
+   "title": "Preview German and English notification templates and check SMS segment limits",
+   "text": "Before merging copy updates in packages/notifications/templates, run pnpm tsx scripts/render_templates.ts --all to render both de-DE and en-US outputs against realistic long workshop names and e-bike model fixtures. Pay special attention to the SMS character audit printed at the bottom: curly German quotation marks or emojis silently switch Twilio encoding from GSM-7 (160 chars per segment) to UCS-2 (70 chars per segment), tripling message bills overnight. Keep urgent SMS templates under 155 GSM-7 characters including the short link, and verify that German umlauts like ä, ö, ü remain inside the standard GSM-7 character set.",
+   "words": "Vorlagen, Templates, Übersetzung, SMS, copy, Benachrichtigung, GSM"
+  },
+  {
+   "id": 47,
+   "kind": "decision",
+   "title": "Kein Live-Chat zwischen Kunde und Mechaniker in der Kunden-App",
+   "text": "Mehrere Beta-Tester wünschten sich einen WhatsApp-ähnlichen Direktchat mit dem zuständigen Mechaniker, wir haben das Feature jedoch bewusst abgelehnt. In unseren Feldbeobachtungen verloren Mechaniker mit öligen Handschuhen enorm viel produktive Zeit, wenn sie mitten beim Zentrieren eines Laufrads auf Rückfragen reagieren mussten. Stattdessen bietet die Kunden-App strukturierte Rückfragen zu konkreten Kostenvoranschlags-Positionen, die zentral im Tresen-Posteingang der Werkstatt landen. Dort beantwortet die Annahme gebündelt alle Nachrichten oder ruft bei komplexen Themen kurz zurück, ohne die Werkbank zu unterbrechen.",
+   "words": "Chat, Nachrichten, Kundenapp, Kommunikation, Tresen, messaging, Posteingang"
+  },
+  {
+   "id": 48,
+   "kind": "idea",
+   "title": "Waterproof QR frame stickers linking to each bike's digital service passport",
+   "text": "Workshops could apply a small weatherproof RadTakt QR sticker near the bottom bracket after a bike's first service, pointing to https://radtakt.app/b/:short_code. Scanning the sticker with a phone opens a public read-only service badge showing inspection dates (without leaking owner PII) for prospective secondhand buyers, and lets the authenticated owner book the next tune-up in two taps. At the workshop counter, mechanics could scan the same sticker to pull up the bike's full repair history and drivetrain specs instantly without asking for the customer's surname or phone number.",
+   "words": "QRCode, Serviceheft, Aufkleber, sticker, Fahrradpass, Kundenapp, passport"
+  },
+  {
+   "id": 49,
+   "kind": "event",
+   "title": "Customer app showed wrong pickup hours on Bavarian regional holidays",
+   "text": "On Jan 6 (Heilige Drei Könige), riders in Munich and Augsburg saw normal pickup opening hours in the customer app and walked up to locked workshop doors. The mobile app's WorkshopDetailScreen was rendering static weekly_hours from the cached workshop profile instead of querying /api/v1/workshops/:id/hours?days=14, which merges German Bundesland public holidays via workshop.state_code. We updated the app to fetch resolved daily hours with a 6-hour cache TTL and added a prominent holiday banner whenever a regional holiday falls within the next seven days.",
+   "words": "Feiertag, Öffnungszeiten, Bundesland, holiday, Kundenapp, Abholung, hours"
+  },
+  {
+   "id": 50,
+   "kind": "decision",
+   "title": "Reserve spare parts on scheduling and deduct stock only upon mounting",
+   "text": "Early versions decremented parts.on_hand as soon as a mechanic added a chain to a future appointment, which wrecked physical shelf counts whenever a customer canceled two days later. We separated inventory into physical stock_on_hand (derived from immutable stock_movements) and soft part_reservations linked to open work orders. Available-to-promise quantity is calculated as on_hand minus sum(active reservations). Actual deduction happens only when a mechanic taps Mark Mounted or when the work order is finalized for invoicing, ensuring shelf audits always match reality even with heavy rescheduling.",
+   "words": "Lagerbestand, Reservierung, stock, Ersatzteile, inventory, Abbuchung, allocation"
+  },
+  {
+   "id": 51,
+   "kind": "rule",
+   "title": "Chargen- und Seriennummernpflicht für E-Bike-Akkus und Ladegeräte",
+   "text": "Für sicherheitskritische Komponenten der Kategorie ebike_battery und charger erzwingt RadTakt beim Wareneingang sowie beim Einbau die Erfassung einer eindeutigen serial_number. Hersteller-Rückrufe von Bosch, Shimano oder Brose sowie Garantieanträge verlangen den exakten Nachweis, welcher Akku in welchem Kundenrad verbaut wurde. Die Tabelle work_order_parts verhindert per Check-Constraint das Finalisieren eines Auftrags, wenn ein serielles Ersatzteil ohne verknüpfte Seriennummer aus dem Lager gebucht wurde. Beim Scannen im Lager wird die Seriennummer direkt an den digitalen Fahrradpass und die Rechnung übergeben.",
+   "words": "Seriennummer, Akku, Rückruf, serial, Garantie, Ersatzteile, Lager"
+  },
+  {
+   "id": 52,
+   "kind": "event",
+   "title": "Editing part quantities on reopened jobs created negative stock counts",
+   "text": "After an owner reopened a work order to correct brake-pad quantity from 2 pairs down to 1 pair, the stock ledger showed -1 in stock_on_hand for that SKU. The adjust_part_usage handler was posting a fresh stock movement for the entire new_qty instead of computing the delta (new_qty - previous_posted_qty). Worse, when a mechanic changed 2 to 1, the bug deducted another 1 instead of crediting 1 back to the shelf. We replaced direct quantity edits with explicit posted_qty tracking on work_order_parts, added a Postgres check disallowing negative on_hand unless allow_negative_stock is enabled, and reconciled affected shops.",
+   "words": "Fehlbestand, Minusbestand, stock, Lagerkorrektur, quantity, bug, inventory"
+  },
+  {
+   "id": 53,
+   "kind": "how-to",
+   "title": "Import Hartje and Paul Lange supplier CSV price lists without overwriting SKUs",
+   "text": "Bike wholesalers ship quarterly CSV price lists with updated EK purchase prices and UVP recommendations, while shops rely on their own short shelf codes in workshop_sku. Run radtakt-cli parts:import-supplier --supplier hartje --file catalog.csv --workshop-id <id>, which loads rows into supplier_catalog_staging first and matches existing parts primarily on normalized 13-digit ean_gtin and secondarily on supplier_article_no. The importer updates purchase_price_cents and supplier_stock_status while strictly preserving custom workshop_sku, shelf_bin, and manually pinned retail prices. Always inspect the generated diff summary for price jumps above 25 percent before committing.",
+   "words": "Lieferant, Preisliste, Import, Hartje, Großhandel, catalog, Ersatzteile"
+  },
+  {
+   "id": 54,
+   "kind": "decision",
+   "title": "Prioritize EAN-13 barcode scanning with ad-hoc quick-add fallback on tablets",
+   "text": "Mechanics hated typing long Shimano part names like RD-M8100-SGS on a dusty touchscreen while holding a wrench. The bench work-order screen now keeps a lightweight keyboard-wedge listener active for Bluetooth and USB HID barcode scanners: scanning any EAN-13 instantly increments that part on the active job and plays a subtle chime. If the barcode is not yet in the workshop catalog, the tablet checks our shared global bike-parts reference index to pre-fill title and ETRTO or compatibility tags so the mechanic can add it to local inventory in two taps without halting the repair.",
+   "words": "Barcode, Scanner, EAN, Ersatzteile, Katalog, Lager, tablet"
+  },
+  {
+   "id": 55,
+   "kind": "event",
+   "title": "Mindestbestandswarnung löste doppelte Bestellvorschläge für Bremsbeläge aus",
+   "text": "Zwei Werkstätten meldeten, dass der automatische Bestellvorschlag am Montagmorgen erneut 40 Paar Shimano-B05S-Bremsbeläge anforderte, obwohl am Freitag bereits eine Lieferung bestellt worden war. Der nächtliche Reorder-Job prüfte ausschließlich stock_on_hand < reorder_point und ignorierte offene Bestellmengen aus purchase_orders mit Status ordered oder partially_received. Dadurch tauchte jeder beliebte Verschleißartikel jeden Morgen erneut in der Einkaufsliste auf, bis das Paket physisch eingebucht war. Wir berechnen den Nachbestellbedarf jetzt aus on_hand plus incoming_ordered minus reserved und markieren bereits bestellte Artikel im Dashboard klar mit Lieferdatum.",
+   "words": "Mindestbestand, Nachbestellung, reorder, Einkauf, Bremsbeläge, inventory, Bestellung"
+  },
+  {
+   "id": 56,
+   "kind": "rule",
+   "title": "Tag customer-supplied parts separately to exclude parts warranty and stock changes",
+   "text": "Riders occasionally bring their own online-ordered tires or boutique saddles and ask the workshop only for installation labor. Mechanics must mark those line items with is_customer_supplied = true rather than creating fake zero-euro warehouse SKUs. Setting this flag locks unit_price_cents to 0, skips all stock_movements and part_reservations, and automatically prints a standard German liability note on the invoice clarifying that workshop Gewährleistung covers mounting labor only, not customer-provided hardware. Do not bypass this flag by adding free-text notes, because warranty reporting filters directly on is_customer_supplied.",
+   "words": "Kundenteile, Gewährleistung, Fremdteile, warranty, Einbau, Ersatzteile, liability"
+  },
+  {
+   "id": 57,
+   "kind": "how-to",
+   "title": "Reconcile year-end physical stocktake discrepancies without breaking valuation",
+   "text": "For German annual Inventur, open Inventory > Stocktake and start an inventory_count_session scoped to specific shelf zones so mechanics can count bins with a barcode scanner without shutting down the entire shop. Scanning records counted_qty against a snapshot of expected_qty taken when the zone locks; edits to stock_movements inside that zone are queued until count approval. Upon approval, RadTakt posts explicit stocktake_variance adjustment entries rather than mutating historical goods-receipt layers, preserving weighted-average and FIFO purchase cost history for the tax advisor's year-end valuation report.",
+   "words": "Inventur, Lagerabgleich, stocktake, Bewertung, Bestand, inventory, Zählung"
+  },
+  {
+   "id": 58,
+   "kind": "idea",
+   "title": "Opt-in surplus parts exchange between nearby RadTakt bike workshops",
+   "text": "Small workshops often accumulate dead stock—older Campagnolo 10-speed cassettes, odd hub cones, or specific e-bike display mounts—while another shop across town waits five days for a wholesaler backorder. We could build an opt-in Parts Radar tab that lets subscribed RadTakt shops publish slow-moving items with zero movement in 180 days at wholesale cost plus a small handling fee. Searching an out-of-stock EAN would surface neighboring workshops within 25 km willing to trade or sell surplus units. Strict privacy controls would hide total inventory counts and expose only explicitly marked surplus listings.",
+   "words": "Restposten, Teilebörse, surplus, Austausch, Lager, spareparts, Netzwerk"
+  },
+  {
+   "id": 59,
+   "kind": "decision",
+   "title": "Defekte Neuteile über RMA-Quarantäne statt normaler Lagerkorrektur buchen",
+   "text": "Wenn ein frisch gelieferter Drehmomentsensor oder ein hydraulischer Bremssattel direkt aus dem Karton defekt ist, buchten Werkstätten ihn früher einfach als Inventurschwund aus und verloren den Überblick über offene Lieferantengutschriften. Wir haben deshalb den virtuellen Lagerort rma_quarantine samt eigenem rma_claims-Workflow eingeführt. Wird ein Neuteil als DOA markiert, bucht RadTakt es sofort aus dem verkäuflichen Bestand in die Quarantäne, erzeugt einen Rücksendeschein für den Großhändler und verknüpft die spätere Gutschrift sauber mit dem Wareneingang. So bleibt der reale Wareneinsatz unverfälscht und kein Garantiefall geht im Werkstattalltag unter.",
+   "words": "Reklamation, RMA, Retoure, Defekt, Quarantäne, Lieferant, Ersatzteile"
+  },
+  {
+   "id": 60,
+   "kind": "rule",
+   "title": "Normalize tire and tube catalog sizes to canonical ETRTO codes",
+   "text": "Bike tire sizing is notorious for conflicting conventions—28x1.75, 700x45c, and 47-622 can all refer to the same rim diameter while 28x1.5 and 28x1 1/2 do not even fit the same wheel. Every tire, tube, and rim record in parts_catalog must store a validated canonical etrto_code (width-bead_seat_diameter, e.g. 47-622) alongside display aliases in alt_size_labels. Search indexing matches both ETRTO and inch or French notations so mechanics find the right tube quickly, while compatibility checks against customer_bikes.tire_etrto compare only the bead seat diameter digits after the hyphen to prevent wrong-size orders.",
+   "words": "Reifengröße, ETRTO, Schlauch, Kompatibilität, tires, Normierung, catalog"
+  }
+ ],
+ "changes": [
+  {
+   "replaces": 1,
+   "kind": "decision",
+   "title": "Arbeitszeit mit verbindlichem Preisrahmen abrechnen",
+   "text": "RadTakt berechnet Werkstattleistungen anhand der erfassten Arbeitszeit und des zum Auftrag gespeicherten Stundensatzes. Servicevorlagen liefern dafür einen Zeitkorridor und eine verständliche Leistungsbeschreibung. Vor Beginn bestätigt der Kunde einen Höchstbetrag; darüber hinausgehende Zeit bleibt bis zu einer erneuten Freigabe unberechnet. Mitarbeiter sehen während der Arbeit, wie viel vom vereinbarten Budget noch verfügbar ist.",
+   "words": "Arbeitszeit, Stundenlohn, Preisrahmen, labor, billing, estimate"
+  },
+  {
+   "replaces": 3,
+   "kind": "decision",
+   "title": "Require approval for every increase to the accepted quote",
+   "text": "RadTakt treats the accepted quote total as a firm spending ceiling. Any proposed addition that increases the customer payment requires explicit approval before that addition can begin. Mechanics may continue already authorized tasks while the request is pending. The approval page shows the added work, its price, and the revised total, and records the accepted version with a timestamp.",
+   "words": "Freigabe, Mehrkosten, Kostengrenze, approval, consent, quotation"
+  },
+  {
+   "replaces": 6,
+   "kind": "decision",
+   "title": "Ruhige Monate durch gezielte Terminangebote auslasten",
+   "text": "RadTakt unterstützt die Winterauslastung über buchbare Zusatztermine und Wartelistenangebote zu regulären Preisen. Werkstätten wählen freie Zeitblöcke aus und veröffentlichen sie für passende Reparaturarten. Kunden sehen die verfügbare Annahmezeit und den üblichen Kostenvoranschlag. Ein Angebot endet, sobald der Block belegt ist; Preisnachlässe und kostenlose Lagerleistungen werden dabei nicht automatisch vergeben.",
+   "words": "Wintertermine, Auslastung, Warteliste, availability, winter, capacity"
+  },
+  {
+   "replaces": 10,
+   "kind": "decision",
+   "title": "Passkeys as the default customer sign-in method",
+   "text": "RadTakt offers customers passkey registration after their first verified booking and uses it as the default sign-in method on returning visits. Customers who cannot use a passkey receive a short-lived email verification code entered inside the app. Recovery requires verification of the registered address, and changing that address triggers a notification to the previous contact. Staff accounts retain their separate access policy.",
+   "words": "Anmeldung, Zugang, Wiederherstellung, passkey, login, recovery"
+  },
+  {
+   "replaces": 14,
+   "kind": "decision",
+   "title": "Authorize workshop access through current membership records",
+   "text": "RadTakt lets staff choose an active workshop when they belong to several businesses. The server verifies the requested workshop against current membership records on every request and supplies that verified context to database access controls. Session claims identify the person, while membership records determine workshop permissions. Revoked membership takes effect immediately, and support access requires a scoped, logged grant.",
+   "words": "Mandanten, Mitgliedschaft, Berechtigung, tenancy, membership, authorization"
+  },
+  {
+   "replaces": 18,
+   "kind": "decision",
+   "title": "Auszahlungsänderungen brauchen eine zweite Bestätigung",
+   "text": "Änderungen an Auszahlungskonten werden in RadTakt als ausstehender Antrag gespeichert. Nach erneuter Anmeldung bestätigt eine zweite berechtigte Person die Änderung; Einzelbetriebe durchlaufen stattdessen eine dokumentierte Prüfung über den Zahlungsanbieter. Bis zur Bestätigung bleibt das bestehende Auszahlungskonto aktiv. Beide Kontaktadressen erhalten eine Mitteilung, und der Verlauf enthält Antragsteller, Prüfer und Wirksamkeitsdatum.",
+   "words": "Auszahlung, Bankkonto, Gegenprüfung, payout, verification, approval"
+  },
+  {
+   "replaces": 20,
+   "kind": "decision",
+   "title": "Assign repair bays using measured handling requirements",
+   "text": "RadTakt matches bicycles to workstations using recorded weight, dimensions, lifting points, and the equipment rating of each bay. Vehicle labels alone do not determine eligibility. Setup time comes from the workshop's handling profile and can vary by bicycle and task. If required measurements are missing, reception must confirm compatibility before scheduling, and the reserved setup time appears separately in the internal calendar.",
+   "words": "Hebebühne, Traglast, Rüstzeit, workstation, handling, scheduling"
+  },
+  {
+   "replaces": 24,
+   "kind": "decision",
+   "title": "Release unattended appointments after a configured arrival deadline",
+   "text": "Each RadTakt workshop sets an arrival deadline that customers see when booking. If no check-in or delay message exists at that deadline, the appointment becomes a no-show and its reserved capacity is released automatically. Customers receive a notice with a rebooking link. Staff can record a revised arrival time before expiry, and a background check prevents release when reception has already started accepting the bicycle.",
+   "words": "Verspätung, Annahmefrist, Nichterscheinen, arrival, deadline, rebooking"
+  },
+  {
+   "replaces": 28,
+   "kind": "decision",
+   "title": "Abholtermine erst nach gesicherter Teileverfügbarkeit bestätigen",
+   "text": "RadTakt zeigt bei fehlenden Ersatzteilen zunächst ein voraussichtliches Fertigstellungsfenster. Ein verbindlicher Abholtermin entsteht erst, wenn alle benötigten Teile eingegangen oder durch die Werkstatt nachweislich gesichert sind und ein passender Arbeitsblock reserviert wurde. Lieferantenprognosen aktualisieren das sichtbare Zeitfenster, lösen aber keine feste Zusage aus. Kunden erhalten eine Nachricht, sobald die Abholung bestätigt werden kann.",
+   "words": "Abholung, Liefertermin, Teilebedarf, pickup, readiness, availability"
+  },
+  {
+   "replaces": 30,
+   "kind": "decision",
+   "title": "Use linked correction documents for invoice adjustments",
+   "text": "RadTakt preserves every issued invoice and creates a linked correction document for the specific information or amount being adjusted. A partial correction references the affected lines and records its reason; complete cancellation remains available when the entire invoice must be reversed. The interface previews the resulting balance before issuance. Document formats and accounting exports require validation for each supported jurisdiction.",
+   "words": "Rechnungskorrektur, Teilkorrektur, Belegkette, invoice, adjustment, accounting"
+  },
+  {
+   "replaces": 34,
+   "kind": "decision",
+   "title": "Delegate counter payments to connected cash register systems",
+   "text": "RadTakt sends payment requests to a connected cash register and records the returned receipt reference and payment status. The register handles receipt issuance and any applicable fiscal processing. A repair is marked paid only after confirmed settlement or an authorized reconciliation entry. Connection failures leave the payment pending, with a clear counter warning and a retry that cannot create duplicate charges.",
+   "words": "Kassenanbindung, Zahlung, Belegreferenz, register, settlement, receipt"
+  },
+  {
+   "replaces": 38,
+   "kind": "decision",
+   "title": "Determine invoice taxes from effective-dated tax profiles",
+   "text": "RadTakt stores tax treatment as dated workshop profiles with an explicit jurisdiction and accountant-approved configuration. Invoice generation selects the applicable profile using the relevant transaction details and preserves that selection on the issued document. Tax rates, exemption wording, and display rules belong to the profile. Ambiguous dates or missing configuration block issuance and direct staff to resolve the tax setup.",
+   "words": "Steuerprofil, Gültigkeit, Besteuerung, taxation, exemption, jurisdiction"
+  },
+  {
+   "replaces": 42,
+   "kind": "decision",
+   "title": "Accept diagnostic photos within a total upload budget",
+   "text": "RadTakt accepts up to eight booking photos within a combined upload allowance shown before submission. The service creates lightweight previews and retains a higher-detail diagnostic version when needed to inspect damage. Server-side processing validates the actual file type, removes location metadata, and rejects unsupported content. Failed uploads can be retried individually without restarting the booking or resending successful images.",
+   "words": "Schadensbilder, Uploadbudget, Bildprüfung, photos, attachments, compression"
+  },
+  {
+   "replaces": 45,
+   "kind": "decision",
+   "title": "SMS als ausdrücklich gewählten Auftragskanal anbieten",
+   "text": "Kunden können in RadTakt SMS als bevorzugten Kanal für auftragsbezogene Mitteilungen auswählen. Die Auswahl gilt für den jeweiligen Auftrag und zeigt, welche Ereignisse Nachrichten auslösen. Der Versanddienst prüft die hinterlegte Kanalwahl, unterdrückt doppelte Zustellungen und beachtet Ruhezeiten für nicht dringende Hinweise. Werkstätten legen ein monatliches Versandbudget fest; bei ausgeschöpftem Budget übernimmt der vereinbarte Ersatzkanal.",
+   "words": "Kanalwahl, Textnachricht, Versandbudget, messaging, preference, delivery"
+  },
+  {
+   "replaces": 48,
+   "kind": "decision",
+   "title": "Fahrradnachweise nur gezielt mit Empfängern teilen",
+   "text": "Der digitale Fahrradpass in RadTakt bleibt für den Eigentümer und berechtigte Werkstattmitarbeiter zugänglich. Für einen Verkauf kann der Eigentümer einen zeitlich begrenzten Link mit ausgewählten Wartungsnachweisen erstellen und jederzeit widerrufen. Der Link zeigt vorab genau die freigegebenen Angaben. Am Tresen wird das Fahrrad über eine Kennung in der Kunden-App zugeordnet; öffentlich abrufbare Rahmenseiten sind nicht vorgesehen.",
+   "words": "Fahrradpass, Freigabelink, Wartungsnachweis, passport, sharing, ownership"
+  },
+  {
+   "replaces": 51,
+   "kind": "decision",
+   "title": "Apply traceability rules per component model",
+   "text": "RadTakt assigns a traceability profile to each component model. The profile specifies whether staff must capture an individual serial number, a manufacturing batch, or both at receipt and installation. Required identifiers follow the installed component into its service record. Missing information sends the item to a review queue, where an authorized person can document supplier evidence or reject its use before the repair is completed.",
+   "words": "Rückverfolgung, Bauteilcharge, Kennzeichnung, traceability, batch, serial"
+  },
+  {
+   "replaces": 56,
+   "kind": "decision",
+   "title": "Mitgebrachte Teile vor der Montage ausdrücklich annehmen",
+   "text": "RadTakt erfasst kundeneigene Teile als übergebene Gegenstände mit Zustand, Kompatibilitätsprüfung und dokumentierter Annahmeentscheidung. Die Werkstatt kann die Montage ablehnen oder eine gesonderte Prüfleistung anbieten. Angenommene Teile erscheinen mit ihrer Herkunft im Auftrag und verändern den verkäuflichen Lagerbestand nicht. Hinweise auf dem Beleg beschreiben die vereinbarte Leistung, ohne gesetzliche Ansprüche pauschal auszuschließen.",
+   "words": "Kundenteile, Annahmeprüfung, Montageauftrag, supplied, compatibility, installation"
+  },
+  {
+   "replaces": 59,
+   "kind": "decision",
+   "title": "Track defective deliveries as supplier discrepancy cases",
+   "text": "RadTakt records a defective delivery against the purchase receipt and immediately makes the affected quantity unavailable for allocation. A supplier case tracks evidence, the requested remedy, shipping instructions, and the expected credit or replacement. Staff generate return paperwork only after the supplier confirms its process. The case closes when the agreed remedy is reconciled, with any retained defective unit recorded for disposal.",
+   "words": "Liefermangel, Reklamation, Ersatzlieferung, discrepancy, supplier, remedy"
+  },
+  {
+   "replaces": null,
+   "kind": "decision",
+   "title": "Aufbewahrung personenbezogener Daten je Zweck steuern",
+   "text": "RadTakt ordnet personenbezogene Daten einem dokumentierten Verarbeitungszweck und einer Aufbewahrungsregel zu. Nach Ablauf werden entbehrliche Angaben gelöscht oder anonymisiert; aufbewahrungspflichtige Dokumente bleiben mit eingeschränktem Zugriff erhalten. Ein Löschlauf liefert einen prüfbaren Ergebnisbericht ohne unnötige Personendaten. Rechtliche Sperrvermerke benötigen einen Verantwortlichen, eine Begründung und einen regelmäßigen Prüftermin.",
+   "words": "Datenschutz, Löschfrist, Aufbewahrung, privacy, retention, erasure"
+  },
+  {
+   "replaces": null,
+   "kind": "decision",
+   "title": "Support cases need an owner and a visible response target",
+   "text": "Every RadTakt support case receives a category, an accountable owner, and a response target based on its impact. A workshop unable to accept repairs takes priority over a cosmetic display issue. Customers can see whether their case is awaiting support, engineering, or their own reply. Internal notes stay separate from customer messages, and closing a case requires a short explanation of the outcome.",
+   "words": "Kundenhilfe, Zuständigkeit, Reaktionszeit, support, triage, resolution"
+  },
+  {
+   "replaces": null,
+   "kind": "decision",
+   "title": "Produktanalysen mit einem gepflegten Ereigniskatalog erfassen",
+   "text": "RadTakt führt für Analyseereignisse einen Katalog mit Zweck, Auslöser, erlaubten Eigenschaften und verantwortlichem Team. Freitext, Kontaktdaten und Reparaturbeschreibungen gehören nicht in Ereignisfelder. Neue Ereignisse werden vor der Veröffentlichung auf Datenumfang und Aussagekraft geprüft. Berichte zeigen aggregierte Nutzungsmuster; die notwendige Einwilligung oder andere Rechtsgrundlage wird für den jeweiligen Einsatz dokumentiert.",
+   "words": "Nutzungsanalyse, Ereigniskatalog, Kennzahlen, analytics, events, measurement"
+  },
+  {
+   "replaces": null,
+   "kind": "decision",
+   "title": "Translate complete workflows using a shared glossary",
+   "text": "RadTakt translations use a shared glossary for workshop terms, customer actions, and repair states. Each supported language must cover the complete booking and repair journey, including validation errors and accessibility labels. Translators receive screenshots and short explanations of ambiguous terms. Missing strings fall back to the workshop's configured language and appear in a release report for correction.",
+   "words": "Übersetzung, Fachbegriffe, Sprachprüfung, localization, glossary, language"
+  },
+  {
+   "replaces": null,
+   "kind": "decision",
+   "title": "Neue Mitarbeiter über praktische Aufgaben einarbeiten",
+   "text": "Neue RadTakt-Mitarbeiter bearbeiten ihre ersten Übungen in einer Schulungswerkstatt mit erfundenen Kundendaten. Die Einführung umfasst Annahme, Auftragsbearbeitung und Tagesabschluss als kurze praktische Aufgaben. Eine verantwortliche Person bestätigt die notwendigen Fähigkeiten vor dem Zugriff auf echte Betriebsdaten. Fortschritt und offene Fragen werden festgehalten, damit die Einarbeitung bei einem Teamwechsel fortgesetzt werden kann.",
+   "words": "Einarbeitung, Schulungsbetrieb, Lernaufgaben, onboarding, training, staff"
+  },
+  {
+   "replaces": null,
+   "kind": "decision",
+   "title": "Make core workflows usable with assistive technology",
+   "text": "RadTakt's booking and workshop screens must support keyboard operation, visible focus, meaningful field labels, and screen reader announcements for status changes. Color never carries a repair state by itself. Release checks include the complete booking journey at enlarged text sizes and a counter workflow without a mouse. Accessibility defects that prevent task completion receive the same priority as equivalent functional failures.",
+   "words": "Barrierefreiheit, Tastaturbedienung, Lesbarkeit, accessibility, keyboard, inclusion"
+  },
+  {
+   "replaces": null,
+   "kind": "decision",
+   "title": "Wiederherstellung regelmäßig mit echten Abläufen prüfen",
+   "text": "RadTakt prüft die Wiederherstellung von Sicherungen in einer getrennten Umgebung mit kontrollierten Zugriffsrechten. Jeder Durchlauf misst Datenstand und Wiederanlaufzeit und kontrolliert zusammenhängende Aufträge, Anhänge und Dokumentreferenzen. Das Betriebsprotokoll nennt Abweichungen und einen Verantwortlichen für deren Behebung. Ein erfolgreich erstelltes Backup allein gilt nicht als Nachweis einer funktionierenden Wiederherstellung.",
+   "words": "Datensicherung, Wiederanlauf, Rücksicherung, backup, restore, continuity"
+  },
+  {
+   "replaces": null,
+   "kind": "decision",
+   "title": "Publish incident updates from a single accountable lead",
+   "text": "For a significant RadTakt outage, one incident lead coordinates investigation and customer updates. The status page states the affected functions, known workarounds, and the time of the next update without guessing a recovery deadline. Support messages reference that same incident record. After service returns, the team records customer impact, contributing causes, and a small set of assigned corrective actions.",
+   "words": "Störung, Einsatzleitung, Statusmeldung, incident, outage, communication"
+  },
+  {
+   "replaces": null,
+   "kind": "decision",
+   "title": "Kundenimporte vor der Übernahme vollständig prüfen",
+   "text": "RadTakt lädt importierte Kundendaten zunächst in einen Vorschau-Bereich. Dort sehen Werkstätten Feldzuordnung, ungültige Werte und mögliche Dubletten mit einer verständlichen Begründung. Die Übernahme benötigt eine ausdrückliche Bestätigung der bereinigten Vorschau. Jede importierte Zeile behält ihre Herkunft, und ein Import kann zurückgenommen werden, solange darauf noch keine weiteren Geschäftsvorgänge aufgebaut haben.",
+   "words": "Datenimport, Dubletten, Feldzuordnung, migration, mapping, validation"
+  },
+  {
+   "replaces": null,
+   "kind": "decision",
+   "title": "Let workshops export a documented copy of their data",
+   "text": "RadTakt provides an owner-controlled export containing structured business records, uploaded documents, and a description of the relationships between files. Export preparation runs in the background and reports any omitted records before completion. Download access expires after a defined interval and is logged. The export format is versioned so workshops and migration providers can interpret it without depending on the live application.",
+   "words": "Datenexport, Portabilität, Datenübergabe, export, portability, archive"
+  },
+  {
+   "replaces": null,
+   "kind": "decision",
+   "title": "Bewerbungen mit einheitlichen Bewertungskriterien prüfen",
+   "text": "Für neue Stellen im RadTakt-Team werden Aufgabenbereich und Bewertungskriterien vor Beginn der Suche festgelegt. Bewerber erhalten dieselben wesentlichen Fragen und eine zeitlich begrenzte, berufsbezogene Arbeitsprobe. Interviewer dokumentieren konkrete Beobachtungen statt persönlicher Gesamteindrücke. Bewerbungsunterlagen sind nur für Beteiligte zugänglich und werden nach der festgelegten Aufbewahrungsfrist entfernt.",
+   "words": "Personalgewinnung, Bewerbung, Auswahlkriterien, hiring, recruitment, assessment"
+  },
+  {
+   "replaces": null,
+   "kind": "decision",
+   "title": "Give workshops advance notice of subscription changes",
+   "text": "RadTakt presents subscription prices, included usage, billing frequency, and cancellation terms before purchase. Plan changes show their effective date and any prorated amount before confirmation. Price changes require advance notice through the agreed business contact channel. Owners can download subscription invoices and view renewal dates from one account page, with disputed charges routed to a named billing support queue.",
+   "words": "Abonnement, Verlängerung, Tarifwechsel, subscription, renewal, billing"
+  },
+  {
+   "replaces": null,
+   "kind": "decision",
+   "title": "Ausgewählte Werkstätten erhalten neue Funktionen kontrolliert",
+   "text": "RadTakt aktiviert größere Funktionen zunächst für freiwillig teilnehmende Werkstätten. Jede Erprobung besitzt ein messbares Ziel, einen verantwortlichen Ansprechpartner und ein dokumentiertes Rücknahmeverfahren. Teilnehmer sehen, welche Bereiche noch in Erprobung sind und wie sie Rückmeldungen geben können. Erst nach Prüfung der vereinbarten Ergebnisse wird die Funktion allgemein freigegeben oder aus der Erprobung entfernt.",
+   "words": "Pilotbetrieb, Freischaltung, Erprobung, rollout, beta, feedback"
+  },
+  {
+   "replaces": null,
+   "kind": "decision",
+   "title": "Set performance budgets for busy reception periods",
+   "text": "RadTakt measures reception performance with realistic workshop data and concurrent staff activity. Opening today's jobs, finding a customer, and saving an intake each receive an explicit latency budget. Monitoring separates browser rendering, application processing, and database time so regressions have a useful starting point. A release that exceeds a core workflow budget requires investigation before wider deployment.",
+   "words": "Antwortzeit, Annahmetresen, Lastprüfung, performance, latency, responsiveness"
+  },
+  {
+   "replaces": null,
+   "kind": "decision",
+   "title": "Verträge und Unterauftragnehmer zentral dokumentieren",
+   "text": "RadTakt pflegt ein Verzeichnis der eingesetzten Dienstleister mit Leistungsumfang, Datenarten, Verarbeitungsorten und Vertragsverantwortlichem. Neue Anbieter werden vor der Nutzung auf notwendige Datenschutzvereinbarungen und betriebliche Abhängigkeiten geprüft. Änderungen am Verzeichnis erhalten ein Datum und eine nachvollziehbare Freigabe. Werkstätten finden die für ihren Vertrag geltenden Informationen in einem dauerhaft erreichbaren Bereich.",
+   "words": "Auftragsverarbeitung, Dienstleister, Vertragsprüfung, vendors, contracts, subprocessors"
+  },
+  {
+   "replaces": null,
+   "kind": "decision",
+   "title": "Make help articles answer one workshop task at a time",
+   "text": "RadTakt help articles start with a concrete workshop goal and describe only the actions needed to achieve it. Each article names the required permission, shows the expected result, and explains the most common blocking condition. Screenshots use demonstration data and carry a review date. Support can flag outdated instructions directly from a case, creating an assigned documentation task with a link to the affected article.",
+   "words": "Hilfecenter, Anleitung, Wissensbasis, documentation, help, knowledge"
+  },
+  {
+   "replaces": null,
+   "kind": "decision",
+   "title": "Produktfeedback nach beobachtetem Problem ordnen",
+   "text": "RadTakt sammelt Rückmeldungen mit dem betroffenen Arbeitsablauf, der konkreten Schwierigkeit und der Auswirkung im Betrieb. Ähnliche Meldungen werden zusammengeführt, ohne zugesagte Umsetzungstermine zu erfinden. Das Produktteam prüft Häufigkeit, Schwere und vorhandene Umgehungsmöglichkeiten. Meldende Werkstätten erhalten eine kurze Rückmeldung zur Entscheidung, sobald ein Thema angenommen, zurückgestellt oder abgeschlossen wurde.",
+   "words": "Rückmeldung, Nutzerproblem, Priorisierung, feedback, discovery, requests"
+  },
+  {
+   "replaces": null,
+   "kind": "decision",
+   "title": "Store times consistently and display the workshop time zone",
+   "text": "RadTakt stores event timestamps consistently and associates each workshop with an explicit time zone. Appointment creation resolves ambiguous clock changes before saving and displays the selected local time for confirmation. Reports use the workshop's business-day boundaries instead of the viewer's device settings. Automated checks cover daylight-saving transitions and users opening the same appointment from another region.",
+   "words": "Zeitzone, Zeitumstellung, Tagesgrenze, timezone, timestamps, daylight"
+  },
+  {
+   "replaces": null,
+   "kind": "decision",
+   "title": "Testdaten aus echten Kundendaten heraushalten",
+   "text": "RadTakt verwendet in Entwicklung, Vorführungen und automatisierten Prüfungen synthetische Datensätze mit klar erkennbaren Testkontakten. Ausgehende Nachrichten werden dort an einen kontrollierten Empfänger geleitet. Für seltene Fehlerfälle werden nur die benötigten Strukturen nachgebildet, statt vollständige Produktionsdaten zu kopieren. Jede Testumgebung zeigt ihren Zweck deutlich an und besitzt eine festgelegte Bereinigung der gespeicherten Inhalte.",
+   "words": "Testdaten, Entwicklungsumgebung, Beispieldaten, synthetic, fixtures, staging"
+  },
+  {
+   "replaces": null,
+   "kind": "decision",
+   "title": "Verify business ownership before transferring an account",
+   "text": "A RadTakt workshop account transfer requires documented confirmation from the current authorized owner and verification of the receiving business representative. The transfer preview lists subscriptions, staff access, and contractual details that need review. Completion records the effective date and sends confirmation to both parties. Disputed ownership pauses the transfer and goes to a designated specialist rather than routine support.",
+   "words": "Betriebsübergabe, Kontoinhaber, Vertretungsnachweis, transfer, ownership, succession"
+  }
+ ]
+}

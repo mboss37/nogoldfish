@@ -120,7 +120,7 @@ You need Node.js 22.16 or newer.
 | Cursor | Setup is supported, not fully tested yet |
 | Others that read `AGENTS.md` and can run commands | Should work, not tested |
 
-Windows is not tested yet.
+Every change is tested on Linux, macOS and Windows. The runs with real agents were on macOS only.
 
 ## Commands
 

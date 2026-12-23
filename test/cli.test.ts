@@ -60,7 +60,7 @@ test('search ends with a clear statement that there is nothing else', () => {
 test('no notes: the answer names the folder searched, so a wrong folder is not read as "nothing was decided"', () => {
   const { cwd, mem } = project()
   const { out } = mem(['search', 'clock'])
-  assert.ok(out.includes(realpathSync(cwd)), out)
+  assert.ok(out.includes(realpathSync.native(cwd)), out)
   assert.match(out, /another project, search from its folder/)
 })
 

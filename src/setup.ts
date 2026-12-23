@@ -161,7 +161,7 @@ const onPath = (command: string): boolean => (process.env['PATH'] ?? '').split(d
   .some(folder => ['', '.cmd'].some(ending => existsSync(join(folder, command + ending))))
 
 const checkedRoot = (root: string): string => {
-  if (realpathSync(root) === realpathSync(homedir())) throw new UserError('This would change your home folder. Run it inside a project folder.')
+  if (realpathSync.native(root) === realpathSync.native(homedir())) throw new UserError('This would change your home folder. Run it inside a project folder.')
   return root
 }
 

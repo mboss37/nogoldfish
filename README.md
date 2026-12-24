@@ -1,8 +1,8 @@
-<h1 align="center"><img src="assets/logo.svg" width="56" alt="" valign="middle"> nogoldfish</h1>
+<h1 align="center"><img src="https://raw.githubusercontent.com/mboss37/nogoldfish/main/assets/logo.svg" width="56" alt="" valign="middle"> nogoldfish</h1>
 
 <p align="center"><b>Your coding agent didn't forget. It remembered the wrong thing.</b></p>
 
-<p align="center"><img src="assets/hero.svg" width="720" alt="Without nogoldfish, a drooling goldfish asks: What did we decide again? With nogoldfish, a fish with a huge brain and glasses answers: Warm white. You changed it on Thursday."></p>
+<p align="center"><img src="https://raw.githubusercontent.com/mboss37/nogoldfish/main/assets/hero.svg" width="720" alt="Without nogoldfish, a drooling goldfish asks: What did we decide again? With nogoldfish, a fish with a huge brain and glasses answers: Warm white. You changed it on Thursday."></p>
 
 <p align="center">
 <a href="https://github.com/mboss37/nogoldfish/actions/workflows/test.yml"><img src="https://github.com/mboss37/nogoldfish/actions/workflows/test.yml/badge.svg" alt="Tests"></a>
@@ -13,7 +13,7 @@
 **nogoldfish is a project memory for Claude Code, Codex, Antigravity, Grok Build and GitHub Copilot that knows which decision still counts.** One command, one local file, no server.
 
 ```bash
-npm install -g https://github.com/mboss37/nogoldfish/releases/latest/download/nogoldfish.tgz
+npm install -g nogoldfish
 mem setup --global
 ```
 

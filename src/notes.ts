@@ -130,7 +130,11 @@ export const save = (
     const id = newId(db)
     db.prepare('INSERT INTO notes (id, project, kind, title, text, words, created, last_used) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
       .run(id, keys[0]!, note.kind, note.title, note.text, note.words, now(), today())
-    if (replaces !== undefined) linkReplacement(db, keys, replaces, id)
+    try {
+      if (replaces !== undefined) linkReplacement(db, keys, replaces, id)
+    } catch (error) {
+      throw error instanceof UserError ? new UserError(`Not saved: ${error.message}`) : error
+    }
     return { id, similar: similarTo(db, keys, getNote(db, id)) }
   })
 }

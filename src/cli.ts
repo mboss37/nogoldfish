@@ -59,7 +59,8 @@ const isNoAccess = (error: unknown): boolean =>
   FILE_NO_ACCESS.has((error as { code?: string }).code ?? '') || SQLITE_NO_ACCESS.has(sqliteCode(error))
 
 const ending = (n: Note): string => n.replacedBy ? ` (replaced by ${n.replacedBy})` : n.forgottenOn ? ` (forgotten on ${n.forgottenOn})` : ''
-const list = (notes: readonly Note[]): string => notes.map(n => `${heading(n)}${ending(n)}\n       ${oneLine(n.text)}`).join('\n')
+const savedAt = (n: Note): string => new Date(n.created).toLocaleString('sv').slice(0, 16)
+const list = (notes: readonly Note[]): string => notes.map(n => `${heading(n)} (saved ${savedAt(n)})${ending(n)}\n       ${oneLine(n.text)}`).join('\n')
 
 const required = (value: string | undefined, name: string): string => {
   if (!value?.trim()) throw new UserError(`The ${name} is missing. See: mem --help`)
@@ -119,7 +120,9 @@ const runSearch = (args: readonly string[], values: Values): string => {
   if (!found.total && forgotten) return `No forgotten note matches "${topic}".`
   if (!found.total) return `No note matches "${topic}". Titles of the latest notes: mem search`
   const count = found.total === 1 ? '1 note matches.' : `${found.total} notes match.`
-  return listing(found, warning + (found.total > found.notes.length ? count : `${count} There are no others.`))
+  const newer = found.total > 1 && !forgotten
+    ? '\nIf two of them disagree, the newer one counts. Replace the older one: mem forget <old id> --replaced-by <new id>' : ''
+  return listing(found, warning + (found.total > found.notes.length ? count : `${count} There are no others.`)) + newer
 }
 
 const runOpen = (args: readonly string[]): string => {

@@ -286,3 +286,30 @@ test('after the git address changed, the answer says how to find the notes again
   const found = mem(['search', 'database']).out
   assert.ok(found.includes(now.id) && !found.includes(old.id), found)
 })
+
+test('search shows when each note was saved, and that the newer one counts', () => {
+  const { env, mem, save } = project()
+  Object.assign(env, { TZ: 'Europe/Zurich' })
+  const [old, now] = [save('Landing page in dark blue', 'homepage colour'), save('Homepage is warm white', 'landing page colour')]
+  const db = new DatabaseSync(env.MEM_DB)
+  db.prepare('UPDATE notes SET created = ? WHERE id = ?').run('2026-01-05T08:30:00.000Z', old.id)
+  db.prepare('UPDATE notes SET created = ? WHERE id = ?').run('2026-01-05T14:05:00.000Z', now.id)
+  db.close()
+  const both = mem(['search', 'landing page colour']).out
+  assert.ok(both.includes(`${old.id}  [decision] Landing page in dark blue (saved 2026-01-05 09:30)`), both)
+  assert.ok(both.includes(`${now.id}  [decision] Homepage is warm white (saved 2026-01-05 15:05)`), both)
+  assert.match(both, /If two of them disagree, the newer one counts\. Replace the older one: mem forget <old id> --replaced-by <new id>/)
+
+  assert.equal(mem(['forget', old.id, '--replaced-by', now.id]).code, 0)
+  assert.ok(!mem(['search', 'landing page colour']).out.includes('disagree'))
+  assert.ok(!mem(['search', '--forgotten', 'landing page colour']).out.includes('disagree'))
+})
+
+test('when a replacement fails, the answer says that the new note is not saved', () => {
+  const { mem, save } = project()
+  save('Postgres for app data', 'database')
+  const r = mem(['save', 'Green buttons', 'Contrast.', '--kind', 'decision', '--words', 'cta', '--replaces', 'zzzzz'])
+  assert.equal(r.code, 1)
+  assert.match(r.err, /^Not saved: No note with the id zzzzz\./)
+  assert.match(mem(['search', 'buttons']).out, /No note matches/)
+})

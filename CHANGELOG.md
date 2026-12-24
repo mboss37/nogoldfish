@@ -1,7 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.4.0 (2026-12-24)
 
+- `mem search` shows when each note was saved. When several match, it says that the newer one counts, so a decision that was never replaced does less harm.
+- When `mem save --replaces` fails, the answer now says that the new note was not saved.
 - When a project's git address has changed, `git config --add mem.earlier <old address>` brings its notes back. `mem search` says so when it finds none.
 - An idea or event can no longer replace a decision, rule or how-to. It would have faded after a year and left no answer.
 

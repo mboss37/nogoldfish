@@ -119,8 +119,8 @@ You need Node.js 22.16 or newer.
 | Agent | Status |
 |---|---|
 | Claude Code, Codex, Antigravity (terminal) | Tested: search, save and replace |
-| Grok Build, formerly Cursor (terminal) | Tested: search. The app reads the same file according to its help page, not tested |
-| GitHub Copilot (terminal) | Tested: search. It asks for permission once per project. In VS Code not tested |
+| Grok Build, formerly Cursor (terminal) | Tested: search and save. The app reads the same file according to its help page, not tested |
+| GitHub Copilot (terminal) | Tested: search and save. It asks for permission once per project. In VS Code not tested |
 | Others that read `AGENTS.md` and can run commands | Should work with `mem setup` in the project, not tested. [Add yours](CONTRIBUTING.md#adding-an-agent) |
 
 Every change is tested on Linux, macOS and Windows. The runs with real agents were on macOS only.

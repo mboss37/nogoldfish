@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync, spawnSync } from 'node:child_process'
-import { chmodSync, constants, copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs'
+import { chmodSync, constants, copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -486,4 +486,47 @@ test('Grok Build gets its own permission line, Copilot a hint that it asks once 
 test('in the home folder, setup points to --global', () => {
   const { mem, home } = project()
   assert.match(mem(['setup'], home).err, /mem setup --global/)
+})
+
+test('a write that fails midway loses nothing', FILE_MODES, () => {
+  const { mem, home, root, inHome, readHome, writeHome } = withAgents(['.claude'])
+  mem(['search'])
+  const text = 'My own rules.\n'.repeat(200_000)
+  writeHome('.claude/CLAUDE.md', text)
+  const r = spawnSync('sh', ['-c', 'ulimit -f 1000; exec "$@"', 'sh', process.execPath, '--disable-warning=ExperimentalWarning', CLI, 'setup', '--global'],
+    { cwd: root, env: { PATH: process.env['PATH'], NODE_OPTIONS: process.env['NODE_OPTIONS'] ?? '', HOME: home }, encoding: 'utf8' })
+  assert.equal(r.status, 1)
+  assert.match(r.stderr, /Could not write ~\/\.claude\/CLAUDE\.md/)
+  assert.ok(readHome('.claude/CLAUDE.md') === text)
+  assert.deepEqual(readdirSync(inHome('.claude')), ['CLAUDE.md'])
+})
+
+test('writing keeps the permissions of a file', FILE_MODES, () => {
+  const { mem, inHome, writeHome } = withAgents(['.claude'])
+  writeHome('.claude/CLAUDE.md', '# Mine\n')
+  chmodSync(inHome('.claude/CLAUDE.md'), 0o660)
+  mem(['setup', '--global'])
+  assert.equal(statSync(inHome('.claude/CLAUDE.md')).mode & 0o777, 0o660)
+})
+
+test('--global --remove keeps a file that another agent links to', () => {
+  const { mem, inHome, writeHome } = withAgents(['.claude', '.codex'])
+  writeHome('.codex/AGENTS.md', '')
+  symlinkSync(inHome('.codex/AGENTS.md'), inHome('.claude/CLAUDE.md'))
+  mem(['setup', '--global'])
+  mem(['setup', '--global', '--remove'])
+  assert.ok(existsSync(inHome('.claude/CLAUDE.md')))
+  assert.equal(mem(['setup', '--global']).code, 0)
+})
+
+test('--global --remove can be finished after a failure, which names the file', FILE_MODES, () => {
+  const { mem, inHome } = withAgents()
+  mem(['setup', '--global'])
+  chmodSync(inHome('.copilot'), 0o555)
+  const r = mem(['setup', '--global', '--remove'])
+  chmodSync(inHome('.copilot'), 0o755)
+  assert.equal(r.code, 1)
+  assert.match(r.err, /Could not write ~\/\.copilot\/copilot-instructions\.md.*Already changed: ~\/\.claude/)
+  assert.equal(mem(['setup', '--global', '--remove']).code, 0)
+  for (const name of GLOBAL_FILES) assert.ok(!existsSync(inHome(name)), name)
 })

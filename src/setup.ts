@@ -1,4 +1,4 @@
-import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { accessSync, chmodSync, constants, existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { delimiter, dirname, join, resolve, sep } from 'node:path'
 import { UserError } from './notes.ts'
@@ -150,12 +150,30 @@ const importsAgents = (text: string): boolean =>
 const names = (files: readonly File[]): string =>
   [files.slice(0, -1).map(f => f.name).join(', '), ...files.slice(-1).map(f => f.name)].filter(Boolean).join(' and ')
 
-const writeChanged = (changes: readonly (readonly [File, string])[]): readonly File[] => {
+/** Written beside the file and moved over it, so a full disk cannot cut off what was there. */
+const replaceFile = (path: string, text: string): void => {
+  mkdirSync(dirname(path), { recursive: true })
+  const exists = existsSync(path)
+  const target = exists ? realpathSync(path) : path
+  if (exists) accessSync(target, constants.W_OK)
+  const draft = `${target}.mem-${process.pid}`
+  try {
+    writeFileSync(draft, text)
+    if (exists) chmodSync(draft, statSync(target).mode)
+    renameSync(draft, target)
+  } catch (error) {
+    rmSync(draft, { force: true })
+    throw error
+  }
+}
+
+/** A text of undefined deletes the file. */
+const writeChanged = (changes: readonly (readonly [File, string | undefined])[]): readonly File[] => {
   const changed = changes.filter(([file, text]) => read(file) !== text)
   changed.forEach(([{ path, name }, text], i) => {
     try {
-      mkdirSync(dirname(path), { recursive: true })
-      writeFileSync(path, text)
+      if (text === undefined) rmSync(path)
+      else replaceFile(path, text)
     } catch (error) {
       const done = names(changed.slice(0, i).map(([file]) => file)) || 'nothing'
       throw new UserError(`Could not write ${name} (${(error as NodeJS.ErrnoException).code}). Already changed: ${done}.`)
@@ -201,10 +219,12 @@ const addGlobalBlocks = (): readonly File[] => {
 }
 
 const removeGlobalBlocks = (): readonly File[] => {
-  const targets = globalFiles().flatMap(agent => agent.files)
-  const changed = writeChanged(targets.map(file => [file, withoutBlock(file)] as const))
-  changed.filter(file => read(file) === file.start && !lstatSync(file.path).isSymbolicLink()).forEach(file => rmSync(file.path))
-  return changed
+  const targets = globalFiles().flatMap(agent => agent.files).filter(file => locate(file, read(file)))
+  const shared = (file: File): boolean => lstatSync(file.path).isSymbolicLink() || targets.some(other => other !== file && sameFile(other, file))
+  return writeChanged(targets.map(file => {
+    const text = withoutBlock(file)
+    return [file, text === file.start && !shared(file) ? undefined : text] as const
+  }))
 }
 
 const beyondCodexLimit = (file: File): boolean => {

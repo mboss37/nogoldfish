@@ -5,6 +5,7 @@
 - `mem setup --global` sets up the memory once for all your projects. It writes to the personal instruction file of each agent you have: Claude Code, Codex, Antigravity, Grok Build and GitHub Copilot. `--remove` undoes it.
 - GitHub Copilot is supported.
 - Cursor is now called Grok Build. `mem setup` prints the permission line for Grok Build's terminal program instead of the one for Cursor's.
+- A full disk can no longer cut off an instruction file while `mem setup` writes it.
 
 ## 0.2.0 (2026-12-24)
 

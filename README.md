@@ -10,7 +10,7 @@
 <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license"></a>
 </p>
 
-**nogoldfish is a project memory for Claude Code, Codex and other coding agents that knows which decision still counts.** One command, one local file, no server.
+**nogoldfish is a project memory for Claude Code, Codex, Antigravity, Grok Build and GitHub Copilot that knows which decision still counts.** One command, one local file, no server.
 
 ```bash
 npm install -g https://github.com/mboss37/nogoldfish/releases/latest/download/nogoldfish.tgz
@@ -123,7 +123,13 @@ You need Node.js 22.16 or newer.
 | GitHub Copilot (terminal) | Tested: search and save. It asks for permission once per project. In VS Code not tested |
 | Others that read `AGENTS.md` and can run commands | Should work with `mem setup` in the project, not tested. [Add yours](CONTRIBUTING.md#adding-an-agent) |
 
-Every change is tested on Linux, macOS and Windows. The runs with real agents were on macOS only.
+| System | `mem` itself | With real agents |
+|---|---|---|
+| macOS | Tested | Tested |
+| Linux | Tested | Not tested |
+| Windows | Automated tests only, nobody has tried it by hand | Not tested |
+
+Do you use it on Linux or Windows? [Tell us how it went](https://github.com/mboss37/nogoldfish/issues).
 
 ## Commands
 

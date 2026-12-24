@@ -6,4 +6,5 @@ Project memory for coding agents. Remembers what was decided last.
 - Four actions only: save, search, open, forget. No new action, option or table without the owner's OK.
 - Test first. `npm test` (types, tests) must pass before every commit.
 - Conventional commits, why not what.
+- No micro releases: collect finished work under "Unreleased" in the changelog. Only the owner decides when to publish. Maintainers follow `.agents/RELEASE.md`.
 - Maintainers keep plan, backlog and history in `.agents/`, which is not published. If the folder exists, read `.agents/PLAN.md` first, and run `node --test .agents/backlog.test.ts` after changing the backlog (at most 200 lines, open rows only).

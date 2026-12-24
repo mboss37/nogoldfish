@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.1 (2026-12-24)
+
+- nogoldfish is on npm: `npm install -g nogoldfish`. If you installed it from GitHub, the same command updates it.
+
 ## 0.3.0 (2026-12-24)
 
 - `mem setup --global` sets up the memory once for all your projects. It writes to the personal instruction file of each agent you have: Claude Code, Codex, Antigravity, Grok Build and GitHub Copilot. `--remove` undoes it.

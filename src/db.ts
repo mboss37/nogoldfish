@@ -5,6 +5,8 @@ import { DatabaseSync } from 'node:sqlite'
 
 export const defaultPath = (): string => process.env['MEM_DB'] || join(homedir(), '.mem', 'notes.db')
 
+const VERSION = 1
+
 const SCHEMA = `
   CREATE TABLE notes (
     rowid INTEGER PRIMARY KEY,
@@ -33,10 +35,16 @@ const SCHEMA = `
   CREATE TRIGGER notes_deleted AFTER DELETE ON notes BEGIN
     INSERT INTO notes_index(notes_index, rowid, title, words, text) VALUES ('delete', old.rowid, old.title, old.words, old.text);
   END;
-  PRAGMA user_version = 1;
+  PRAGMA user_version = ${VERSION};
 `
 
-const version = (db: DatabaseSync): unknown => db.prepare('PRAGMA user_version').get()?.['user_version']
+/** 0 means that the database is still empty. */
+const version = (db: DatabaseSync): number => {
+  const found = Number(db.prepare('PRAGMA user_version').get()?.['user_version'])
+  if (found <= VERSION) return found
+  throw new Error('These notes were saved by a newer version of mem. Update this one: npm install -g nogoldfish\n'
+    + 'If this message stays, delete ~/.local/bin/mem, if it exists, and run: mem setup --global')
+}
 
 export const transaction = <T>(db: DatabaseSync, work: () => T): T => {
   db.exec('BEGIN IMMEDIATE')

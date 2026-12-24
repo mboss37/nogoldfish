@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawn, spawnSync } from 'node:child_process'
-import { chmodSync, mkdirSync, mkdtempSync, realpathSync, renameSync } from 'node:fs'
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
@@ -248,4 +248,25 @@ test('notes from before the git address are still found after the folder was ren
   renameSync(before, after)
   const found = mem(after, 'search')
   assert.ok(found.includes('Early') && found.includes('Late'), found)
+})
+
+test('a database from a newer version is left alone, and every command says how to update', () => {
+  const { cwd, env, mem, save } = project()
+  Object.assign(env, { HOME: cwd, USERPROFILE: cwd })
+  const { id } = save('Postgres for app data', 'database')
+  const db = new DatabaseSync(env.MEM_DB)
+  db.exec('PRAGMA user_version = 2')
+  db.close()
+  const before = readFileSync(env.MEM_DB)
+  const commands = [
+    ['search'], ['search', 'database'], ['open', id], ['forget', id], ['setup'],
+    ['save', 'Title', 'Text', '--kind', 'rule', '--words', 'other'],
+  ]
+  for (const command of commands) {
+    const r = mem(command)
+    assert.equal(r.code, 1, command.join(' '))
+    assert.match(r.err, /newer version of mem.*npm install -g nogoldfish/)
+    assert.equal(r.out, '')
+  }
+  assert.deepEqual(readFileSync(env.MEM_DB), before)
 })

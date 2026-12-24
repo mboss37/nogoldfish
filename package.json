@@ -1,6 +1,6 @@
 {
   "name": "nogoldfish",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "private": true,
   "description": "Memory for AI coding agents that knows which decision still counts. Works with Claude Code, Codex and Antigravity. One local file, no server.",
   "license": "MIT",

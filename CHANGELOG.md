@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.0 (2026-12-24)
+
+- `mem setup` notices when Node comes from a version manager and writes a start script to `~/.local/bin/mem`, so agents find `mem` in apps and in projects with another Node version (macOS and Linux).
+
 ## 0.1.1 (2026-12-23)
 
 - `mem setup` now tells agents to save project decisions only in `mem`, not in their built-in memory. Run it again in your projects to get the new line.

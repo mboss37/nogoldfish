@@ -157,11 +157,15 @@ flowchart LR
 - **Forgetting:** forgotten notes are deleted after 30 days, the next time you use `mem` in that project.
 - **Projects:** notes belong to one project, recognised by its git address or folder. `mem` does not show or change the notes of another project. If the address changes, the notes saved under the old one are not found.
 
-**Remove it:** run `mem setup --remove` in each project, then run `npm uninstall -g nogoldfish`. Delete `~/.mem` if you want the notes gone too.
+**Remove it:** run `mem setup --remove` in each project, then run `npm uninstall -g nogoldfish` and delete `~/.local/bin/mem` if it exists. Delete `~/.mem` if you want the notes gone too.
 
 ## If `mem` is not found
 
-Agents started from an app may not see tools installed through a Node version manager such as nvm or fnm. Start the agent from your terminal, or install Node.js system-wide.
+Agents started from an app may not see tools installed through a Node version manager such as nvm or fnm, and a project with another Node version loses them too. On macOS and Linux, `mem setup` notices this and writes a small start script to `~/.local/bin/mem`. If that folder is not on your `PATH`, it prints the line to add. Restart the agent afterwards.
+
+The script keeps using the Node version you installed `mem` with. To move to another one, delete `~/.local/bin/mem`, install nogoldfish again and run `mem setup`.
+
+On Windows, start the agent from your terminal, or install Node.js system-wide.
 
 ## Contributing
 

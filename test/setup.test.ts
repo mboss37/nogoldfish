@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync, spawnSync } from 'node:child_process'
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs'
+import { chmodSync, constants, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -282,4 +282,81 @@ test('a marker with more text on its line is not a block', () => {
   assert.equal(blocks('AGENTS.md'), 2)
   mem(['setup', '--remove'])
   assert.equal(read('AGENTS.md'), `${START} is how the block starts\n`)
+})
+
+const NO_SCRIPT = { skip: process.platform === 'win32' && 'the start script is for macOS and Linux' }
+
+/** A Node inside the home folder, where nvm, fnm, volta, asdf and mise keep theirs. */
+const managedNode = () => {
+  const p = project()
+  const bin = join(p.home, ".nvm/it's v24/bin")
+  mkdirSync(bin, { recursive: true })
+  const node = join(bin, 'node')
+  copyFileSync(process.execPath, node, constants.COPYFILE_FICLONE)
+  const script = join(p.home, '.local/bin/mem')
+  const run = (file: string, args: string[], PATH: string) => {
+    const r = spawnSync(file, args, { cwd: p.root, env: { HOME: p.home, PATH, NODE_OPTIONS: process.env['NODE_OPTIONS'] ?? '' }, encoding: 'utf8' })
+    return { code: r.status, out: r.stdout, err: r.stderr }
+  }
+  const setup = (PATH = '/usr/bin:/bin') => run(node, ['--disable-warning=ExperimentalWarning', CLI, 'setup'], PATH)
+  return { ...p, node, script, run, setup }
+}
+
+test('Node from a version manager: setup writes a start script that works without Node on the PATH', NO_SCRIPT, () => {
+  const { home, script, run, setup } = managedNode()
+  const first = setup()
+  assert.equal(first.code, 0, first.err)
+  assert.ok(first.out.includes(script))
+  assert.match(first.out, /export PATH="\$HOME\/\.local\/bin:\$PATH"/)
+  assert.doesNotMatch(first.out, /get-started/)
+  const help = run(script, ['--help'], '/usr/bin:/bin')
+  assert.equal(help.code, 0, help.err)
+  assert.match(help.out, /Project memory/)
+  const again = setup(`${join(home, '.local/bin')}:/usr/bin:/bin`)
+  assert.ok(!again.out.includes(script))
+  assert.doesNotMatch(again.out, /export PATH/)
+})
+
+test('an outdated start script is renewed, one whose Node is gone says what to do', NO_SCRIPT, () => {
+  const { node, script, run, setup } = managedNode()
+  setup()
+  const good = readFileSync(script, 'utf8')
+  writeFileSync(script, good.replaceAll('v24', 'v22'))
+  const broken = run(script, ['search'], '/usr/bin:/bin')
+  assert.equal(broken.code, 127)
+  assert.match(broken.err, /Delete .*\.local\/bin\/mem.*install nogoldfish again.*mem setup/)
+  assert.ok(existsSync(node))
+  setup()
+  assert.equal(readFileSync(script, 'utf8'), good)
+})
+
+test('another program or a link named mem is left alone', NO_SCRIPT, () => {
+  const other = managedNode()
+  mkdirSync(join(other.home, '.local/bin'), { recursive: true })
+  writeFileSync(other.script, '#!/bin/sh\necho other\n')
+  assert.match(other.setup().out, /another program/)
+  assert.equal(readFileSync(other.script, 'utf8'), '#!/bin/sh\necho other\n')
+
+  const linked = managedNode()
+  mkdirSync(join(linked.home, '.local/bin'), { recursive: true })
+  const target = join(linked.home, 'cli.js')
+  writeFileSync(target, '// nogoldfish\n')
+  symlinkSync(target, linked.script)
+  assert.match(linked.setup().out, /another program/)
+  assert.equal(readFileSync(target, 'utf8'), '// nogoldfish\n')
+})
+
+test('a start script that cannot be written does not stop setup', NO_SCRIPT, () => {
+  const { home, setup, blocks } = managedNode()
+  writeFileSync(join(home, '.local'), '')
+  const r = setup()
+  assert.equal(r.code, 0, r.err)
+  assert.match(r.out, /Could not write/)
+  assert.equal(blocks('AGENTS.md'), 1)
+})
+
+test('Node installed for the whole system needs no start script', () => {
+  const { mem, home } = project()
+  mem(['setup'])
+  assert.ok(!existsSync(join(home, '.local')))
 })

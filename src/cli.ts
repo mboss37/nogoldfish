@@ -9,7 +9,7 @@ import {
   type Found, type Kind, type Note,
 } from './notes.ts'
 import { checkoutFolder, projectKeys } from './project.ts'
-import { removeSetup, setup } from './setup.ts'
+import { removeGlobal, removeSetup, setup, setupGlobal } from './setup.ts'
 
 const HELP = `Project memory. Remembers what was decided last.
 
@@ -19,6 +19,7 @@ const HELP = `Project memory. Remembers what was decided last.
   mem save "<title>" "<text>" --kind <kind> --words "<other words>" [--replaces <id>]
   mem forget <id>          [--replaced-by <id> | --undo | --forever]
   mem setup                tell the agents in this project about the memory (undo: --remove)
+                           --global: in all your projects at once
 
   kind    ${KINDS.join(', ')}
           Must it still hold in a year? Then it is a decision, rule or how-to. Otherwise an idea or event.
@@ -37,7 +38,7 @@ const OPTIONS = {
   search: { forgotten: { type: 'boolean' } },
   open: {},
   forget: { 'replaced-by': { type: 'string' }, undo: { type: 'boolean' }, forever: { type: 'boolean' } },
-  setup: { remove: { type: 'boolean' } },
+  setup: { global: { type: 'boolean' }, remove: { type: 'boolean' } },
 } as const
 
 type Command = keyof typeof OPTIONS
@@ -177,10 +178,10 @@ const runForget = (args: readonly string[], values: Values): string => {
 
 const runSetup = (args: readonly string[], values: Values): string => {
   atMost(args, 0, 'no text')
-  const root = checkoutFolder(process.cwd())
-  if (values['remove']) return removeSetup(root)
+  const everywhere = Boolean(values['global'])
+  if (values['remove']) return everywhere ? removeGlobal() : removeSetup(checkoutFolder(process.cwd()))
   openForWriting(defaultPath()).close()
-  return setup(root, defaultPath())
+  return everywhere ? setupGlobal(defaultPath()) : setup(checkoutFolder(process.cwd()), defaultPath())
 }
 
 const RUN: Readonly<Record<Command, (args: readonly string[], values: Values) => string>> = {

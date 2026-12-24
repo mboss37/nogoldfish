@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync, spawnSync } from 'node:child_process'
-import { chmodSync, constants, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs'
+import { chmodSync, constants, copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -14,7 +14,7 @@ const project = () => {
   const root = join(home, 'shop')
   mkdirSync(root)
   execFileSync('git', ['init', '-q'], { cwd: root })
-  const { MEM_DB: _, ...rest } = process.env
+  const { MEM_DB: _, CLAUDE_CONFIG_DIR: _1, CODEX_HOME: _2, GROK_HOME: _3, COPILOT_HOME: _4, ...rest } = process.env
   const mem = (args: string[], cwd = root, extra: NodeJS.ProcessEnv = {}) => {
     const r = spawnSync(process.execPath, ['--disable-warning=ExperimentalWarning', CLI, ...args], { cwd, env: { ...rest, HOME: home, USERPROFILE: home, ...extra }, encoding: 'utf8' })
     return { code: r.status, out: r.stdout, err: r.stderr }
@@ -359,4 +359,131 @@ test('Node installed for the whole system needs no start script', () => {
   const { mem, home } = project()
   mem(['setup'])
   assert.ok(!existsSync(join(home, '.local')))
+})
+
+const GLOBAL_FILES = ['.claude/CLAUDE.md', '.codex/AGENTS.md', '.gemini/GEMINI.md', '.cursor/rules/mem.mdc', '.copilot/copilot-instructions.md']
+
+const withAgents = (folders = ['.claude', '.codex', '.gemini', '.grok', '.copilot']) => {
+  const p = project()
+  folders.forEach(folder => mkdirSync(join(p.home, folder)))
+  const inHome = (name: string) => join(p.home, name)
+  const readHome = (name: string) => readFileSync(inHome(name), 'utf8')
+  const writeHome = (name: string, text: string) => writeFileSync(inHome(name), text)
+  const homeBlocks = (name: string) => readHome(name).split(START).length - 1
+  return { ...p, inHome, readHome, writeHome, homeBlocks }
+}
+
+test('--global sets up every installed agent once, from any folder, and leaves the project alone', () => {
+  const { mem, home, file, readHome, homeBlocks, inHome } = withAgents()
+  const r = mem(['setup', '--global'], home)
+  assert.equal(r.code, 0, r.err)
+  for (const name of GLOBAL_FILES) {
+    assert.equal(homeBlocks(name), 1, name)
+    assert.ok(r.out.includes(`~/${name}`), name)
+  }
+  assert.ok(readHome('.cursor/rules/mem.mdc').startsWith('---\nalwaysApply: true\n---\n'))
+  assert.ok(!existsSync(inHome('.grok/AGENTS.md')))
+  assert.match(mem(['setup', '--global']).out, /already in place/)
+  assert.ok(!existsSync(file('AGENTS.md')) && !existsSync(file('CLAUDE.md')))
+})
+
+test('--global updates an outdated block in place', () => {
+  const { mem, readHome, writeHome } = withAgents(['.claude'])
+  writeHome('.claude/CLAUDE.md', '# Mine\n')
+  mem(['setup', '--global'])
+  const once = readHome('.claude/CLAUDE.md')
+  assert.ok(once.startsWith('# Mine\n') && once.includes(START))
+  writeHome('.claude/CLAUDE.md', once.replace('mem search', 'old command') + '\nAfter.\n')
+  mem(['setup', '--global'])
+  assert.equal(readHome('.claude/CLAUDE.md'), `${once}\nAfter.\n`)
+})
+
+test('--global skips agents that are not installed, and says so when there is none', () => {
+  const some = withAgents(['.codex'])
+  assert.equal(some.mem(['setup', '--global']).code, 0)
+  for (const folder of ['.claude', '.gemini', '.cursor', '.copilot']) assert.ok(!existsSync(some.inHome(folder)), folder)
+
+  const none = withAgents([])
+  const r = none.mem(['setup', '--global'])
+  assert.equal(r.code, 1)
+  assert.match(r.err, /No supported agent found/)
+})
+
+test('--global finds the Grok Build app without its terminal program', () => {
+  const { mem, homeBlocks } = withAgents(['.cursor'])
+  assert.equal(mem(['setup', '--global']).code, 0)
+  assert.equal(homeBlocks('.cursor/rules/mem.mdc'), 1)
+})
+
+test('--global respects moved agent folders', () => {
+  const { mem, home, root, homeBlocks, inHome } = withAgents(['.claude', '.codex', '.copilot', 'c1', 'c2', 'c3', 'c4'])
+  const moved = { CLAUDE_CONFIG_DIR: join(home, 'c1'), CODEX_HOME: join(home, 'c2'), COPILOT_HOME: join(home, 'c3'), GROK_HOME: join(home, 'c4') }
+  const { out } = mem(['setup', '--global'], root, moved)
+  for (const name of ['c1/CLAUDE.md', 'c2/AGENTS.md', 'c3/copilot-instructions.md', '.cursor/rules/mem.mdc']) assert.equal(homeBlocks(name), 1, name)
+  for (const name of ['.claude/CLAUDE.md', '.codex/AGENTS.md', '.copilot/copilot-instructions.md']) assert.ok(!existsSync(inHome(name)), name)
+  for (const name of ['~/c1/settings.json', '~/c2/config.toml', '~/c4/config.toml']) assert.ok(out.includes(name), name)
+})
+
+test('--global: a filled Codex override gets the block too, an empty one is ignored', () => {
+  const { mem, writeHome, readHome, homeBlocks } = withAgents(['.codex'])
+  writeHome('.codex/AGENTS.override.md', '')
+  mem(['setup', '--global'])
+  assert.equal(readHome('.codex/AGENTS.override.md'), '')
+  writeHome('.codex/AGENTS.override.md', '# Override\n')
+  mem(['setup', '--global'])
+  assert.equal(homeBlocks('.codex/AGENTS.override.md'), 1)
+})
+
+test('--global follows links into a dotfiles folder and keeps them', () => {
+  const { mem, inHome, readHome, writeHome, homeBlocks } = withAgents(['.claude', 'dotfiles'])
+  writeHome('dotfiles/claude.md', '')
+  symlinkSync(inHome('dotfiles/claude.md'), inHome('.claude/CLAUDE.md'))
+  assert.equal(mem(['setup', '--global']).code, 0)
+  assert.equal(homeBlocks('dotfiles/claude.md'), 1)
+  mem(['setup', '--global', '--remove'])
+  assert.equal(readHome('dotfiles/claude.md'), '')
+  assert.ok(lstatSync(inHome('.claude/CLAUDE.md')).isSymbolicLink())
+})
+
+test('--global changes nothing when one file is damaged, and names it', () => {
+  const { mem, writeHome, inHome } = withAgents()
+  writeHome('.copilot/copilot-instructions.md', `${START}\nhalf a block\n`)
+  for (const args of [['setup', '--global'], ['setup', '--global', '--remove']]) {
+    const r = mem(args)
+    assert.equal(r.code, 1)
+    assert.match(r.err, /~\/\.copilot\/copilot-instructions\.md is damaged/)
+    assert.ok(!existsSync(inHome('.claude/CLAUDE.md')))
+  }
+})
+
+test('--global --remove restores files exactly, deletes what setup created, keeps notes and projects', () => {
+  const { mem, home, inHome, readHome, writeHome, blocks } = withAgents()
+  const before = '# Mine\n\nNo newline at the end'
+  writeHome('.claude/CLAUDE.md', before)
+  mem(['setup'])
+  mem(['setup', '--global'])
+  const r = mem(['setup', '--global', '--remove'])
+  assert.equal(r.code, 0, r.err)
+  assert.equal(readHome('.claude/CLAUDE.md'), before)
+  for (const name of GLOBAL_FILES.slice(1)) assert.ok(!existsSync(inHome(name)), name)
+  assert.equal(blocks('AGENTS.md'), 1)
+  assert.ok(existsSync(join(home, '.mem')))
+  assert.match(mem(['setup', '--global', '--remove']).out, /Nothing to remove/)
+})
+
+test('Grok Build gets its own permission line, Copilot a hint that it asks once per project', () => {
+  const { mem, inHome, writeHome } = withAgents(['.grok', '.cursor', '.copilot'])
+  const { out } = mem(['setup', '--global'])
+  assert.match(out, /~\/\.grok\/config\.toml/)
+  assert.match(out, /Copilot asks once per project/)
+  assert.doesNotMatch(out, /cli-config\.json/)
+  const line = /rules = .*/.exec(out)![0]
+  writeHome('.grok/config.toml', `[permission]\n${line}\n`)
+  assert.doesNotMatch(mem(['setup', '--global']).out, /config\.toml/)
+  assert.ok(existsSync(inHome('.cursor')))
+})
+
+test('in the home folder, setup points to --global', () => {
+  const { mem, home } = project()
+  assert.match(mem(['setup'], home).err, /mem setup --global/)
 })

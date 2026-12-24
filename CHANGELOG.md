@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.0 (2026-12-24)
+
+- `mem setup --global` sets up the memory once for all your projects. It writes to the personal instruction file of each agent you have: Claude Code, Codex, Antigravity, Grok Build and GitHub Copilot. `--remove` undoes it.
+- GitHub Copilot is supported.
+- Cursor is now called Grok Build. `mem setup` prints the permission line for Grok Build's terminal program instead of the one for Cursor's.
+
 ## 0.2.0 (2026-12-24)
 
 - `mem setup` notices when Node comes from a version manager and writes a start script to `~/.local/bin/mem`, so agents find `mem` in apps and in projects with another Node version (macOS and Linux).

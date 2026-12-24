@@ -5,7 +5,7 @@ const SHORT_TERM_DAYS = 90
 const LONG_TERM_DAYS = 365
 const RECOVERABLE_DAYS = 30
 const BREAK_DAYS = 30
-export const OPENED_DAYS_FOR_LONG_TERM = 3
+const OPENED_DAYS_FOR_LONG_TERM = 3
 export const FADING_KINDS: readonly string[] = ['idea', 'event']
 
 export const today = (): string => new Date().toISOString().slice(0, 10)

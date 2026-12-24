@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Notes you saved before a project had a git address are no longer lost when you rename or move its folder.
+
 ## 0.3.1 (2026-12-24)
 
 - nogoldfish is on npm: `npm install -g nogoldfish`. If you installed it from GitHub, the same command updates it.

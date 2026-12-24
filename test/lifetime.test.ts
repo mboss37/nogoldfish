@@ -216,3 +216,32 @@ test('a year of use with a four-month pause: untouched ideas are gone, no decisi
 })
 
 const isValidAll = (db: DatabaseSync, ids: readonly string[]) => ids.every(id => !getNote(db, id).forgottenOn)
+
+test('notes from before the git address move to the address, also when both names were used today', () => {
+  const db = fresh()
+  const early = add(db, 'early', 'decision', undefined, ['/shop'])
+  tidy(db, ['/shop'])
+  tidy(db, P)
+  tidy(db, ['shop', '/shop'])
+  assert.ok(isValid(db, early, P))
+  assert.ok(!isValid(db, early, ['/shop']))
+})
+
+test('notes that move to the address keep their remaining time after a long break', () => {
+  const db = fresh()
+  const id = add(db, 'early', 'idea', undefined, ['/shop'])
+  work(db, 0, 10, ['/shop'])
+  work(db, 200, 200, ['shop', '/shop'])
+  assert.ok(isValid(db, id))
+  work(db, 201, 278)
+  assert.ok(isValid(db, id))
+  work(db, 279, 279)
+  assert.ok(!isValid(db, id))
+})
+
+test('without a git address notes stay with the folder', () => {
+  const db = fresh()
+  const id = add(db, 'early', 'decision', undefined, ['/shop'])
+  tidy(db, ['/shop'])
+  assert.ok(isValid(db, id, ['/shop']))
+})

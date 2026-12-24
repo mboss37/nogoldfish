@@ -2,6 +2,7 @@ import { existsSync, lstatSync, readFileSync, realpathSync, rmSync, writeFileSyn
 import { homedir } from 'node:os'
 import { basename, delimiter, dirname, join, resolve, sep } from 'node:path'
 import { UserError } from './notes.ts'
+import { startScript } from './start-script.ts'
 
 const START = '<!-- mem:start -->'
 const END = '<!-- mem:end -->'
@@ -168,11 +169,13 @@ const checkedRoot = (root: string): string => {
 
 export const setup = (root: string, memoryFile: string): string => {
   const changed = addBlocks(checkedRoot(root))
+  const start = startScript()
   const tooLong = files(root).slice(0, 2).filter(beyondCodexLimit)
   return [
     changed.length ? `Added the memory instructions: ${names(changed)}.` : 'The memory instructions are already in place.',
     ...(tooLong.length ? [`Codex stops reading after 32 KB. Move the mem block to the top of ${names(tooLong)}.`] : []),
-    ...(onPath('mem') ? [] : ['The command "mem" is not installed for all agents yet. How to install it: https://github.com/mboss37/nogoldfish#get-started']),
+    ...start,
+    ...(start.length || onPath('mem') ? [] : ['The command "mem" is not installed for all agents yet. How to install it: https://github.com/mboss37/nogoldfish#get-started']),
     ...missingSettings(memoryFile),
     'To check an agent, start it here and ask: What does our project memory say?',
   ].join('\n\n')

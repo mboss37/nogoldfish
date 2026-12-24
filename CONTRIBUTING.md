@@ -15,3 +15,11 @@ node --disable-warning=ExperimentalWarning src/cli.ts --help
 ```
 
 Set `MEM_DB` to a temporary file while you try things, so your own notes stay untouched.
+
+## Adding an agent
+
+nogoldfish supports five agents itself. Others are welcome as a contribution:
+
+1. Add the file your agent reads in every project to `globalFiles`, and its permission line to `permissions`, both in `src/setup.ts`.
+2. Add it to the tests in `test/setup.test.ts`.
+3. In the pull request, link the agent's own documentation and describe a real run: with a saved decision, in a project without instruction files, ask a question that only the note can answer, and do not mention `mem`.

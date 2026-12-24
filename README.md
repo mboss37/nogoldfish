@@ -14,9 +14,10 @@
 
 ```bash
 npm install -g https://github.com/mboss37/nogoldfish/releases/latest/download/nogoldfish.tgz
-cd your-project
-mem setup
+mem setup --global
 ```
+
+That sets it up for all your projects. Working in a team? See [Get started](#get-started).
 
 ## A short horror story
 
@@ -111,14 +112,16 @@ You can repeat the second test yourself: `npm test` runs it on the notes in [`te
 You need Node.js 22.16 or newer.
 
 1. **Install it** once with the command at the top. The same command updates it.
-2. **Run `mem setup`** in your project. It adds a short instruction to `AGENTS.md` and `CLAUDE.md`. If an agent needs a permission, it prints the line for you to add. Until then, a sandboxed Codex can search but not save.
-3. **Check it.** Start your agent there and ask: "What does our project memory say?"
+2. **Run `mem setup --global`** once. It adds a short instruction to the file that each of your agents reads in every project. If an agent needs a permission, it prints the line for you to add. Until then, a sandboxed Codex can search but not save.
+   - **In a team:** run `mem setup` inside the project instead. It writes the instruction to `AGENTS.md` and `CLAUDE.md`, so it travels with the repository. Everyone keeps their own notes.
+3. **Check it.** Start your agent in a project and ask: "What does our project memory say?"
 
 | Agent | Status |
 |---|---|
 | Claude Code, Codex, Antigravity (terminal) | Tested: search, save and replace |
-| Cursor | Setup is supported, not fully tested yet |
-| Others that read `AGENTS.md` and can run commands | Should work, not tested |
+| Grok Build, formerly Cursor (terminal) | Tested: search. The app reads the same file according to its help page, not tested |
+| GitHub Copilot (terminal) | Tested: search. It asks for permission once per project. In VS Code not tested |
+| Others that read `AGENTS.md` and can run commands | Should work with `mem setup` in the project, not tested. [Add yours](CONTRIBUTING.md#adding-an-agent) |
 
 Every change is tested on Linux, macOS and Windows. The runs with real agents were on macOS only.
 
@@ -133,7 +136,8 @@ Your agents use these. You can too.
 | `mem save "title" "text" --kind decision --words "other words"` | Saves a note. Add `--replaces <id>` to replace an old one. |
 | `mem forget <id>` | Takes a note out of search. `--undo` brings it back, `--forever` deletes it. |
 | `mem search --forgotten` | Finds notes that no longer count. |
-| `mem setup` | Tells the agents in a project about the memory. `--remove` takes the instruction out again. |
+| `mem setup --global` | Tells your agents about the memory, for all projects. `--remove` takes the instruction out again. |
+| `mem setup` | The same for one project, in files you can share with your team. |
 
 The `--words` are other names for the same thing, so "homepage" also finds "landing page". Your agent fills them in. Notes are in English, whatever language you speak with your agent, so one search finds them all.
 
@@ -157,7 +161,7 @@ flowchart LR
 - **Forgetting:** forgotten notes are deleted after 30 days, the next time you use `mem` in that project.
 - **Projects:** notes belong to one project, recognised by its git address or folder. `mem` does not show or change the notes of another project. If the address changes, the notes saved under the old one are not found.
 
-**Remove it:** run `mem setup --remove` in each project, then run `npm uninstall -g nogoldfish` and delete `~/.local/bin/mem` if it exists. Delete `~/.mem` if you want the notes gone too.
+**Remove it:** run `mem setup --global --remove`, and `mem setup --remove` in each project you set up on its own. Then run `npm uninstall -g nogoldfish` and delete `~/.local/bin/mem` if it exists. Delete `~/.mem` if you want the notes gone too.
 
 ## If `mem` is not found
 
@@ -179,7 +183,7 @@ Bug reports and questions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md). n
 
 **My agent already has a memory. Do both get in each other's way?** `mem setup` tells the agent to save project decisions only in `mem`. That is an instruction, not a lock. To be sure, switch the built-in memory off: `"autoMemoryEnabled": false` in `~/.claude/settings.json` for Claude Code. In Codex it is off unless you turned it on with `/memories`.
 
-**Can I use it for several projects?** Yes. Install it once and run `mem setup` in each project. Each one has its own notes.
+**Can I use it for several projects?** Yes. `mem setup --global` covers all of them, and each one has its own notes.
 
 **Does it work in other languages?** Talk to your agent in any language. It writes the notes in English and answers in yours.
 

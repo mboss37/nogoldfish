@@ -1,6 +1,6 @@
 {
   "name": "nogoldfish",
-  "version": "0.3.2",
+  "version": "0.4.0",
   "description": "Memory for AI coding agents that knows which decision still counts. Works with Claude Code, Codex, Antigravity, Grok Build and GitHub Copilot. One local file, no server.",
   "license": "MIT",
   "type": "module",

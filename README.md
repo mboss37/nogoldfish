@@ -59,13 +59,15 @@ From then on, every agent gets one answer:
 
 ```console
 $ mem search "homepage colour"
-d6752  [decision] Landing page in warm white
+d6752  [decision] Landing page in warm white (saved 2026-12-10 09:15)
        Dark blue made the photos look dull.
 
 1 note matches. There are no others. Read one with: mem open <id>
 ```
 
-The old note is out of search at once. Replaced the wrong one? You have 30 days to undo it.
+If an agent forgets to replace the old note, search shows both with their dates and says that the newer one counts.
+
+A replaced note is out of search at once. Replaced the wrong one? You have 30 days to undo it.
 
 ## Why nogoldfish is different
 

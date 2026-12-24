@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.2 (2026-12-24)
 
 - Notes you saved before a project had a git address are no longer lost when you rename or move its folder.
 - An older `mem` no longer touches notes that a newer version saved. It says how to update instead.

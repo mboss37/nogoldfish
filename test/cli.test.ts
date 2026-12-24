@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawn, spawnSync } from 'node:child_process'
-import { chmodSync, mkdtempSync, realpathSync } from 'node:fs'
+import { chmodSync, mkdirSync, mkdtempSync, realpathSync, renameSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
@@ -229,4 +229,23 @@ test('opening an outdated note counts as use of the current one', () => {
   mem(['open', a.id])
   assert.deepEqual([a, b].map(n => db.prepare('SELECT days_opened FROM notes WHERE id = ?').get(n.id)!['days_opened']), [0, 1])
   db.close()
+})
+
+test('notes from before the git address are still found after the folder was renamed', () => {
+  const parent = mkdtempSync(join(tmpdir(), 'mem-'))
+  const [before, after] = [join(parent, 'shop'), join(parent, 'store')]
+  const run = (cwd: string, command: string, ...args: string[]) => {
+    const r = spawnSync(command, args, { cwd, env: { ...process.env, MEM_DB: join(parent, 'notes.db') }, encoding: 'utf8' })
+    assert.equal(r.status, 0, r.stderr)
+    return r.stdout
+  }
+  const mem = (cwd: string, ...args: string[]) => run(cwd, process.execPath, ...NODE, ...args)
+  mkdirSync(before)
+  run(before, 'git', 'init', '-q')
+  mem(before, 'save', 'Early', 'Text.', '--kind', 'decision', '--words', 'first')
+  run(before, 'git', 'remote', 'add', 'origin', 'https://github.com/acme/shop.git')
+  mem(before, 'save', 'Late', 'Other text.', '--kind', 'decision', '--words', 'second')
+  renameSync(before, after)
+  const found = mem(after, 'search')
+  assert.ok(found.includes('Early') && found.includes('Late'), found)
 })

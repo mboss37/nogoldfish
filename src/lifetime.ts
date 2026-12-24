@@ -36,7 +36,15 @@ const fade = (db: DatabaseSync, project: string, day: string): void => {
   `).run(day, project, day)
 }
 
-/** Runs on the first use of a project each day. */
+/** Notes from before the project had a git address: under the folder alone, they would be lost when it moves. */
+const moveToAddress = (db: DatabaseSync, [address, ...others]: readonly string[]): void => {
+  for (const folder of others) {
+    if (!db.prepare('SELECT 1 FROM notes WHERE project = ? LIMIT 1').get(folder)) continue
+    db.prepare('UPDATE notes SET project = ? WHERE project = ?').run(address!, folder)
+  }
+}
+
+/** Ages notes on the first use of a project each day. */
 export const tidy = (db: DatabaseSync, keys: readonly string[]): void => {
   const day = today()
   for (const project of keys) {
@@ -49,6 +57,7 @@ export const tidy = (db: DatabaseSync, keys: readonly string[]): void => {
       db.prepare('INSERT INTO projects (project, last_used) VALUES (?, ?) ON CONFLICT DO UPDATE SET last_used = excluded.last_used').run(project, day)
     })
   }
+  moveToAddress(db, keys)
 }
 
 export const recordUse = (db: DatabaseSync, id: string): void => {

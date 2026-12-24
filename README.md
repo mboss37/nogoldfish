@@ -72,23 +72,9 @@ The old note is out of search at once. Replaced the wrong one? You have 30 days 
 | | What you get |
 |---|---|
 | **One current answer** | A new decision replaces the old one, so agents do not have to guess which note counts. |
-| **It cleans up after itself** | Ideas nobody opens for 90 days fade. Decisions, rules and how-tos stay until you replace them. |
-| **It knows about breaks** | Leave a project for four months and nothing is lost. The break does not count. |
+| **It cleans up after itself** | Ideas nobody opens for 90 days fade, decisions stay. Leave a project for four months and nothing is lost: the break does not count. |
 | **One memory for all agents** | Decide something in Claude Code, and Codex knows it. Git worktrees share the notes too. |
-| **Nothing to run** | No server, no account, no API key, no telemetry. One command and one file on your machine. |
-| **Small enough to read** | No runtime dependencies. Four things an agent can do: save, search, open, forget. |
-
-### Compared with other approaches
-
-These are good tools with a different goal. Facts are from their READMEs in December 2026.
-
-| | Built for | What it needs |
-|---|---|---|
-| **nogoldfish** | The decisions that hold right now | Node.js |
-| [claude-mem](https://github.com/thedotmack/claude-mem) | Capturing what happens in your sessions automatically | A local worker or its hosted service |
-| [Engram](https://github.com/Gentleman-Programming/engram) | Broad agent memory with sessions, reviews and conflict flags | A Go binary, usually connected over MCP |
-| [Basic Memory](https://github.com/basicmachines-co/basic-memory) | A Markdown knowledge base you and your AI both edit | Python and MCP, or its cloud |
-| [Mem0](https://github.com/mem0ai/mem0) | Adding memory to AI apps you build | A language model and an embedding model |
+| **Small, with nothing to run** | No server, no account, no API key, no telemetry, no runtime dependencies. Four things an agent can do: save, search, open, forget. |
 
 **Pick something else** if you want a record of every session, search by meaning, or notes shared across a team. nogoldfish does none of these.
 
@@ -149,15 +135,7 @@ The `--words` are other names for the same thing, so "homepage" also finds "land
 
 ## What stays and what fades
 
-```mermaid
-flowchart LR
-  A[Idea or event] -->|opened on 3 days| B[Kept for a year after the last use]
-  A -->|not opened for 90 days| F[Forgotten]
-  B -->|not opened for a year| F
-  D[Decision, rule or how-to] -->|replaced| F
-  F -->|undo within 30 days| V[Valid again]
-  F -->|after 30 days| X[Deleted]
-```
+Decisions, rules and how-tos stay until you replace them. Ideas and events fade when nobody opens them for 90 days, or for a year once they were opened on three different days. A forgotten note can be brought back for 30 days, then it is deleted.
 
 ## Your data
 
@@ -171,9 +149,7 @@ flowchart LR
 
 ## If `mem` is not found
 
-Agents started from an app may not see tools installed through a Node version manager such as nvm or fnm, and a project with another Node version loses them too. On macOS and Linux, `mem setup` notices this and writes a small start script to `~/.local/bin/mem`. If that folder is not on your `PATH`, it prints the line to add. Restart the agent afterwards.
-
-The script keeps using the Node version you installed `mem` with. To move to another one, delete `~/.local/bin/mem`, install nogoldfish again and run `mem setup`.
+On macOS and Linux, run `mem setup --global` in your terminal and restart the agent: if Node.js comes from a version manager such as nvm or fnm, this writes a start script to `~/.local/bin/mem`. If you later remove that Node.js version, delete the script, install nogoldfish again and repeat.
 
 On Windows, start the agent from your terminal, or install Node.js system-wide.
 
@@ -183,13 +159,9 @@ Bug reports and questions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md). n
 
 ## Questions
 
-**Do I have to tell my agent to use it?** No. `mem setup` adds the instruction, and in our tests the agents searched on their own. If one forgets, say: "Check mem."
-
 **Why not just write it into CLAUDE.md or AGENTS.md?** Do that for rules that apply to every task. Agents load those files every session, so they should stay short. nogoldfish keeps the rest and is only searched when it matters.
 
 **My agent already has a memory. Do both get in each other's way?** `mem setup` tells the agent to save project decisions only in `mem`. That is an instruction, not a lock. To be sure, switch the built-in memory off: `"autoMemoryEnabled": false` in `~/.claude/settings.json` for Claude Code. In Codex it is off unless you turned it on with `/memories`.
-
-**Can I use it for several projects?** Yes. `mem setup --global` covers all of them, and each one has its own notes.
 
 **Does it work in other languages?** Talk to your agent in any language. It writes the notes in English and answers in yours.
 

@@ -86,3 +86,30 @@ test('a program named git in the folder is never started', () => {
     process.chdir(before)
   }
 })
+
+test('earlier git addresses come after the current one, the folder stays last', () => {
+  const d = dir()
+  git(d, 'init', '-q')
+  git(d, 'remote', 'add', 'origin', 'https://github.com/acme/store.git')
+  git(d, 'config', '--add', 'mem.earlier', 'git@github.com:acme/shop.git')
+  git(d, 'config', '--add', 'mem.earlier', 'https://github.com/old/shop')
+  assert.deepEqual(projectKeys(d), ['github.com/acme/store', 'github.com/acme/shop', 'github.com/old/shop', d])
+})
+
+test('an earlier address cannot name a folder, and counts only in its own repository', () => {
+  const [d, other] = [dir(), dir()]
+  git(d, 'init', '-q')
+  git(d, 'remote', 'add', 'origin', 'https://github.com/acme/store.git')
+  git(d, 'config', '--add', 'mem.earlier', other)
+  assert.deepEqual(projectKeys(d), ['github.com/acme/store', d])
+
+  const before = process.env['GIT_CONFIG_GLOBAL']
+  process.env['GIT_CONFIG_GLOBAL'] = join(other, 'gitconfig')
+  try {
+    git(d, 'config', '--global', 'mem.earlier', 'https://github.com/acme/shop.git')
+    assert.deepEqual(projectKeys(d), ['github.com/acme/store', d])
+  } finally {
+    if (before === undefined) delete process.env['GIT_CONFIG_GLOBAL']
+    else process.env['GIT_CONFIG_GLOBAL'] = before
+  }
+})

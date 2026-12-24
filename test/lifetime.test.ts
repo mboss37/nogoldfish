@@ -259,3 +259,11 @@ test('without a git address notes stay with the folder', () => {
   tidy(db, ['/shop'])
   assert.ok(isValid(db, id, ['/shop']))
 })
+
+test('notes under an earlier git address stay there, so naming a wrong one can be undone', () => {
+  const db = fresh()
+  const [earlier, local] = [add(db, 'earlier', 'decision', undefined, ['old']), add(db, 'local', 'decision', undefined, ['/shop'])]
+  tidy(db, ['shop', 'old', '/shop'])
+  assert.ok(isValid(db, earlier, ['old']) && !isValid(db, earlier, P))
+  assert.ok(isValid(db, local, P))
+})

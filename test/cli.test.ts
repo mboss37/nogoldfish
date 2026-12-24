@@ -270,3 +270,19 @@ test('a database from a newer version is left alone, and every command says how 
   }
   assert.deepEqual(readFileSync(env.MEM_DB), before)
 })
+
+test('after the git address changed, the answer says how to find the notes again', () => {
+  const { cwd, mem, save } = project()
+  const git = (...args: string[]) => assert.equal(spawnSync('git', args, { cwd }).status, 0)
+  git('init', '-q')
+  assert.ok(!mem(['search']).out.includes('mem.earlier'))
+  git('remote', 'add', 'origin', 'https://github.com/acme/shop.git')
+  const old = save('Postgres for app data', 'database')
+  git('remote', 'set-url', 'origin', 'https://github.com/acme/store.git')
+  assert.match(mem(['search']).out, /git config --add mem\.earlier <old address>/)
+
+  git('config', '--add', 'mem.earlier', 'https://github.com/acme/shop.git')
+  const now = save('Postgres 18 for app data', 'database', '--replaces', old.id)
+  const found = mem(['search', 'database']).out
+  assert.ok(found.includes(now.id) && !found.includes(old.id), found)
+})

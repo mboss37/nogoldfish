@@ -165,7 +165,7 @@ flowchart LR
 - **Network:** nogoldfish never connects to the internet. Your agent does send the notes it reads to its own AI provider, like any file it opens.
 - **Secrets:** it refuses text that looks like a password or an API key. Do not rely on this alone.
 - **Forgetting:** forgotten notes are deleted after 30 days, the next time you use `mem` in that project.
-- **Projects:** notes belong to one project, recognised by its git address or folder. `mem` does not show or change the notes of another project. If the address changes, the notes saved under the old one are not found.
+- **Projects:** notes belong to one project, recognised by its git address or folder. `mem` does not show or change the notes of another project. If the address changes, name the old one once in the project, and in every new clone: `git config --add mem.earlier <old address>`.
 
 **Remove it:** run `mem setup --global --remove`, and `mem setup --remove` in each project you set up on its own. Then run `npm uninstall -g nogoldfish` and delete `~/.local/bin/mem` if it exists. Delete `~/.mem` if you want the notes gone too.
 

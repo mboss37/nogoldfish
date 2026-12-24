@@ -109,7 +109,10 @@ const runSearch = (args: readonly string[], values: Values): string => {
   const db = openTidyForReading(keys)
   const topic = args.join(' ')
   const all = db ? latest(db, keys, forgotten) : { notes: [], total: 0 }
-  if (!db || !all.total) return `No ${which} notes for the project ${keys.at(-1)}. Notes belong to one project: if you work on another project, search from its folder.`
+  if (!db || !all.total) {
+    const moved = keys.length > 1 ? ' If its git address has changed, name the old one once: git config --add mem.earlier <old address>' : ''
+    return `No ${which} notes for the project ${keys.at(-1)}. Notes belong to one project: if you work on another project, search from its folder.${moved}`
+  }
   const warning = forgotten ? 'These notes are no longer valid. ' : ''
   if (!topic.trim()) return listing(all, `${warning}Latest ${which} notes, ${all.total} in this project.`)
   const found = search(db, keys, topic, forgotten)

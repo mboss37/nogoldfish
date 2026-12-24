@@ -35,9 +35,11 @@ const mainFolder = (cwd: string): string => {
 /** The folder whose files belong to this checkout; in a worktree that is the worktree itself. */
 export const checkoutFolder = (cwd: string): string => git(cwd, 'rev-parse', '--show-toplevel') ?? cwd
 
-/** Names this project is known by; new notes are saved under the first. */
+/** Names this project is known by: the git address, earlier ones, the folder. New notes are saved under the first. */
 export const projectKeys = (cwd: string): readonly string[] => {
   const folder = realpathSync.native(mainFolder(cwd))
   const remote = git(cwd, 'remote', 'get-url', 'origin')
-  return remote && isNetworkAddress(remote) ? [normalizeRemote(remote), folder] : [folder]
+  if (!remote || !isNetworkAddress(remote)) return [folder]
+  const earlier = git(cwd, 'config', '--local', '--get-all', 'mem.earlier')?.split('\n') ?? []
+  return [...[remote, ...earlier].filter(isNetworkAddress).map(normalizeRemote), folder]
 }

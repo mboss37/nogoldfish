@@ -37,11 +37,10 @@ const fade = (db: DatabaseSync, project: string, day: string): void => {
 }
 
 /** Notes from before the project had a git address: under the folder alone, they would be lost when it moves. */
-const moveToAddress = (db: DatabaseSync, [address, ...others]: readonly string[]): void => {
-  for (const folder of others) {
-    if (!db.prepare('SELECT 1 FROM notes WHERE project = ? LIMIT 1').get(folder)) continue
-    db.prepare('UPDATE notes SET project = ? WHERE project = ?').run(address!, folder)
-  }
+const moveToAddress = (db: DatabaseSync, keys: readonly string[]): void => {
+  const [address, folder] = [keys[0]!, keys.at(-1)!]
+  if (address === folder || !db.prepare('SELECT 1 FROM notes WHERE project = ? LIMIT 1').get(folder)) return
+  db.prepare('UPDATE notes SET project = ? WHERE project = ?').run(address, folder)
 }
 
 /** Ages notes on the first use of a project each day. */

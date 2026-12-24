@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- When a project's git address has changed, `git config --add mem.earlier <old address>` brings its notes back. `mem search` says so when it finds none.
 - An idea or event can no longer replace a decision, rule or how-to. It would have faded after a year and left no answer.
 
 ## 0.3.2 (2026-12-24)

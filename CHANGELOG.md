@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- An idea or event can no longer replace a decision, rule or how-to. It would have faded after a year and left no answer.
+
 ## 0.3.2 (2026-12-24)
 
 - Notes you saved before a project had a git address are no longer lost when you rename or move its folder.

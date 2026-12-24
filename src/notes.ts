@@ -1,7 +1,7 @@
 import { randomInt } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
 import { transaction } from './db.ts'
-import { FADING_KINDS, OPENED_DAYS_FOR_LONG_TERM, today } from './lifetime.ts'
+import { FADING_KINDS, today } from './lifetime.ts'
 import { hasSecret } from './secrets.ts'
 
 export const KINDS = ['idea', 'event', 'decision', 'rule', 'how-to'] as const
@@ -100,10 +100,12 @@ const linkReplacement = (db: DatabaseSync, keys: readonly string[], oldId: strin
   const current = currentVersion(db, old)
   if (current) throw new UserError(`${old.id} was already replaced by ${current.id}: ${current.title}\n${current.text}`)
   if (next.forgottenOn) throw new UserError(`${next.id} is forgotten and cannot replace another note.`)
+  if (FADING_KINDS.includes(next.kind) && !FADING_KINDS.includes(old.kind)) {
+    throw new UserError(`An ${next.kind} fades, so it cannot replace the ${old.kind} ${old.id}. Save it with --kind ${old.kind} --replaces ${old.id} instead. If it is already saved, forget that note first.`)
+  }
   db.prepare('UPDATE notes SET replaced_by = ?, forgotten_on = ? WHERE id = ?').run(next.id, today(), old.id)
-  const rank = FADING_KINDS.includes(old.kind) ? 0 : OPENED_DAYS_FOR_LONG_TERM
-  db.prepare('UPDATE notes SET last_used = ?, days_opened = max(days_opened, ?, (SELECT days_opened FROM notes WHERE id = ?)) WHERE id = ?')
-    .run(today(), rank, old.id, next.id)
+  db.prepare('UPDATE notes SET last_used = ?, days_opened = max(days_opened, (SELECT days_opened FROM notes WHERE id = ?)) WHERE id = ?')
+    .run(today(), old.id, next.id)
 }
 
 const similarTo = (db: DatabaseSync, keys: readonly string[], note: Note): readonly Note[] => {

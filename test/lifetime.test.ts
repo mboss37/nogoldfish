@@ -101,13 +101,13 @@ test('a replacement keeps the rank of the note it replaces', () => {
   const db = fresh()
   const used = add(db, 'used')
   for (const d of [1, 2, 3]) open(db, d, used)
-  const after = [add(db, 'x', 'idea', used), add(db, 'y', 'idea', add(db, 'rule', 'rule'))]
+  const after = add(db, 'x', 'idea', used)
   const plain = add(db, 'z', 'idea', add(db, 'other idea'))
   work(db, 4, 93)
   assert.ok(!isValid(db, plain))
-  assert.ok(after.every(id => isValid(db, id)))
+  assert.ok(isValid(db, after))
   work(db, 94, 368)
-  assert.ok(after.every(id => !isValid(db, id)))
+  assert.ok(!isValid(db, after))
 })
 
 test('a long break does not count, a short one does', () => {
@@ -163,6 +163,20 @@ test('notes written while the clock was wrong get their full time once it is rig
     assert.ok(isValid(db, idea) && exists(db, old), `clock at ${wrong}`)
     work(db, 40, 102)
     assert.ok(!isValid(db, idea) && !exists(db, old), `clock at ${wrong}`)
+  }
+})
+
+test('what stays is never replaced by something that fades', () => {
+  for (const kind of ['decision', 'rule', 'how-to'] as const) {
+    for (const fading of ['idea', 'event'] as const) {
+      const db = fresh()
+      const old = add(db, 'old', kind)
+      assert.throws(() => add(db, 'new', fading, old), new RegExp(`${fading} fades.*--kind ${kind} --replaces ${old}`))
+      assert.deepEqual(latest(db, P).notes.map(n => n.id), [old])
+      const saved = add(db, 'saved before', fading)
+      assert.throws(() => replace(db, P, old, saved), /fades.*forget that note first/)
+      assert.ok(isValid(db, old) && isValid(db, saved))
+    }
   }
 })
 

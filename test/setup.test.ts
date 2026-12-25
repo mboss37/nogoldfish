@@ -37,6 +37,12 @@ test('a new project: AGENTS.md holds the block, CLAUDE.md imports it', () => {
   assert.equal(read('CLAUDE.md'), '@AGENTS.md\n')
 })
 
+test('the block asks for a search before answering a question too, not only before changing code', () => {
+  const { mem, read } = project()
+  mem(['setup'])
+  assert.match(read('AGENTS.md'), /Search first, every time\.\*\* Before you answer, advise, plan, debug or change anything in this project, run `mem search/)
+})
+
 test('the block says that notes go into mem, not into the memory an agent brings along', () => {
   const { mem, read } = project()
   mem(['setup'])

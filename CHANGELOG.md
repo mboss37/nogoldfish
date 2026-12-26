@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Agents are now asked to search before every answer about the project, also for short questions and opinions, not only before they plan or change code. To get the new text, run your `mem setup` command again after updating.
+- Agents are now asked to search before they answer a question or give advice too, not only before they plan or change code, and again for each new topic in a session. To get the new text, run your `mem setup` command again after updating.
 
 ## 0.4.0 (2026-12-24)
 

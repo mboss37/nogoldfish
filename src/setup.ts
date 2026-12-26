@@ -12,9 +12,9 @@ const CODEX_READS_BYTES = 32 * 1024
 const BLOCK = `${START}
 ## Project memory
 
-Earlier decisions, rules and ideas for this project are in \`mem\`, not in the code.
+Earlier decisions, rules and ideas for this project are in \`mem\`, not in the code. What is usual elsewhere may have been decided differently here, and only \`mem\` knows.
 
-- **Search first, every time.** Before you answer, advise, plan, debug or change anything in this project, run \`mem search "<topic>"\`, then \`mem open <id>\` for the notes that matter. This includes short questions and opinions. Skip it only for questions that have nothing to do with this project.
+- Before you answer a question, give advice, plan, debug or change code: \`mem search "<topic>"\`, then \`mem open <id>\` for the notes that matter. Do this for short and general-sounding questions too ("how do I…", "should we…", "which…"), and again for each new topic in a session. Skip it only when the answer cannot depend on this project.
 - When a decision, rule or idea is new or changes: \`mem save "<title>" "<text>" --kind <idea|event|decision|rule|how-to> --words "<other words for it>"\`. If it changes an old note, add \`--replaces <old id>\`.
 - Write notes and search topics in English, whatever language we speak, so every note is found again.
 - Save only what the code cannot show: what was decided and why. Do not save what you just built.

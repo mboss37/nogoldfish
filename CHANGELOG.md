@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- After a switch to another Node.js version, updating nogoldfish no longer leaves the old version running: the start script `~/.local/bin/mem` runs the one installed last. If you have that script, delete it once after this update, open a new terminal and run your `mem setup` command again.
+
 ## 0.5.0 (2026-12-27)
 
 - Agents are now asked to search before they answer a question or give advice too, not only before they plan or change code, and again for each new topic in a session. To get the new text, run your `mem setup` command again after updating.

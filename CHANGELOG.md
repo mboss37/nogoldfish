@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.1 (2026-12-27)
 
 - After a switch to another Node.js version, updating nogoldfish no longer leaves the old version running: the start script `~/.local/bin/mem` runs the one installed last. If you have that script, delete it once after this update, open a new terminal and run your `mem setup` command again.
 

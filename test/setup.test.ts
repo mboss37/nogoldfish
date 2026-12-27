@@ -1,9 +1,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync, spawnSync } from 'node:child_process'
-import { chmodSync, constants, copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
+import { chmodSync, constants, copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, statSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 
 const CLI = join(import.meta.dirname, '..', 'src', 'cli.ts')
 const FILE_MODES = { skip: process.platform === 'win32' && 'Windows has no Unix file modes' }
@@ -335,6 +335,38 @@ test('an outdated start script is renewed, one whose Node is gone says what to d
   assert.ok(existsSync(node))
   setup()
   assert.equal(readFileSync(script, 'utf8'), good)
+})
+
+/** nogoldfish installed with npm for a second Node, the one now on the PATH. */
+const secondNode = (home: string, installed: Date) => {
+  const folder = join(home, '.nvm/v26 new')
+  const cli = join(folder, 'lib/node_modules/nogoldfish/dist/cli.js')
+  mkdirSync(join(folder, 'bin'), { recursive: true })
+  mkdirSync(dirname(cli), { recursive: true })
+  copyFileSync(process.execPath, join(folder, 'bin/node'), constants.COPYFILE_FICLONE)
+  writeFileSync(cli, 'console.log("second", ...process.argv.slice(2))\n')
+  utimesSync(cli, installed, installed)
+  return `${join(folder, 'bin')}:/usr/bin:/bin`
+}
+
+test('after a switch to another Node, the start script runs the version installed last', NO_SCRIPT, () => {
+  const updated = managedNode()
+  updated.setup()
+  const later = secondNode(updated.home, new Date(Date.now() + 60_000))
+  assert.equal(updated.run(updated.script, ['search', 'two words'], later).out, 'second search two words\n')
+  assert.match(updated.run(updated.script, ['--help'], '/usr/bin:/bin').out, /Project memory/)
+
+  const older = managedNode()
+  older.setup()
+  const earlier = secondNode(older.home, new Date(0))
+  assert.match(older.run(older.script, ['--help'], earlier).out, /Project memory/)
+})
+
+test('when the Node of the start script is gone, the one on the PATH takes over', NO_SCRIPT, () => {
+  const { home, script, run, setup } = managedNode()
+  setup()
+  writeFileSync(script, readFileSync(script, 'utf8').replaceAll('v24', 'v22'))
+  assert.equal(run(script, ['search'], secondNode(home, new Date(0))).out, 'second search\n')
 })
 
 test('another program or a link named mem is left alone', NO_SCRIPT, () => {

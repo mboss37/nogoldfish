@@ -8,6 +8,13 @@ const scriptText = (path: string, node: string, cli: string): string => `#!/bin/
 # Written by "mem setup" of nogoldfish. Full paths, so it works where Node is not on the PATH.
 node=${quoted(node)}
 cli=${quoted(cli)}
+# After a switch to another Node, npm updates mem in that Node's folder only: run the version installed last.
+current=$(command -v node)
+latest="\${current%/*}/../lib/node_modules/nogoldfish/dist/cli.js"
+if [ -f "$latest" ] && { [ ! -x "$node" ] || [ ! -f "$cli" ] || [ "$latest" -nt "$cli" ]; }; then
+  node=$current
+  cli=$latest
+fi
 if [ ! -x "$node" ] || [ ! -f "$cli" ]; then
   echo ${quoted(`The Node version that mem was installed with is gone. Delete ${path}, install nogoldfish again and run: mem setup`)} >&2
   exit 127

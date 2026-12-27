@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.0 (2026-12-27)
 
 - Agents are now asked to search before they answer a question or give advice too, not only before they plan or change code, and again for each new topic in a session. To get the new text, run your `mem setup` command again after updating.
 
